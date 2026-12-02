@@ -22,7 +22,9 @@ grouped into five milestones below.
 
 ## Not in 1.0
 
-iCloud sync (it conflicts with "no account, on device"), widgets, App Intents, bank linking.
+iCloud sync, widgets, App Intents, bank linking. Sync comes after 1.0 ([#32](https://github.com/saad-mh/zenith_swift/issues/32)); the
+schema is built for it from the start (UUID ids, defaults on every property, optional relationships), so it is a
+switch rather than a rewrite. Until then, data never leaves the device.
 
 ## Stack (proposed, see [#2](https://github.com/saad-mh/zenith_swift/issues/2))
 
@@ -63,6 +65,7 @@ month selector ([#6](https://github.com/saad-mh/zenith_swift/issues/6)).
 | [M2 Screens](https://github.com/saad-mh/zenith_swift/milestone/3) | Overview, Insights, Budgets, Transactions, Add (and split), People, Categories, Accounts, Settings | #16 to #25 |
 | [M3 Data safety & settings](https://github.com/saad-mh/zenith_swift/milestone/4) | Export/backup/restore/delete UI; stretch: app lock, reminders | #26 to #28 |
 | [M4 Quality & release](https://github.com/saad-mh/zenith_swift/milestone/5) | Accessibility, test parity, TestFlight | #29 to #31 |
+| [Later](https://github.com/saad-mh/zenith_swift/milestone/6) | iCloud sync through CloudKit | #32 |
 
 M1 and the design-system half of M0 can run in parallel. Screens need the app shell, the UI kit and the data
 they show. The domain package has no UI imports, so it can be built and tested before the app target exists.
