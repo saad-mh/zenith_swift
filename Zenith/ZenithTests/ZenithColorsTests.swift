@@ -2,7 +2,7 @@ import SwiftUI
 import Testing
 @testable import Zenith
 
-/// Port of the Android `ContrastTest` and `ZenithColorsTest`.
+/// Port of the Android `ContrastTest` and `ZenithColorsTest`. The status chip pairs arrive with `StatusTag` (#6).
 @MainActor
 struct ZenithColorsTests {
     private static let palettes: [(String, ZenithColors)] = [
