@@ -6,7 +6,7 @@ device. There is no account and no network access.
 This is the SwiftUI port of [zenith_kotlin](https://github.com/saad-mh/zenith_kotlin). It keeps the same
 behaviour and look, built on native iOS components instead of custom ones.
 
-**Status:** planning. No code yet. The work is tracked in [Issues](https://github.com/saad-mh/zenith_swift/issues),
+**Status:** foundation in progress. The work is tracked in [Issues](https://github.com/saad-mh/zenith_swift/issues),
 grouped into five milestones below.
 
 ## Goals
@@ -31,7 +31,7 @@ switch rather than a rewrite. Until then, data never leaves the device.
 Swift 6, SwiftUI, SwiftData, Swift Charts, CryptoKit, Swift Testing. iOS 26 minimum, for the native floating
 tab bar and glass controls. No third-party runtime dependencies.
 
-## Layout (planned)
+## Layout
 
 ```
 ZenithCore/   Swift package, pure Swift: money, split, budget, analytics, payee ledger, export, backup crypto.
@@ -72,4 +72,4 @@ they show. The domain package has no UI imports, so it can be built and tested b
 
 ## Build
 
-Not set up yet; see [#1](https://github.com/saad-mh/zenith_swift/issues/1).
+Needs Xcode 27.2 or later. Build and test commands are in [CLAUDE.md](CLAUDE.md).
