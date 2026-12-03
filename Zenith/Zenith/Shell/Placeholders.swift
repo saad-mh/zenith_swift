@@ -54,23 +54,6 @@ struct SettingsPlaceholder: View {
     }
 }
 
-struct AddPlaceholder: View {
-    let request: AddRequest
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            PlaceholderList(title: request.title) {}
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Close", systemImage: "xmark") { dismiss() }
-                    }
-                }
-        }
-    }
-}
-
 private struct PlaceholderList<Rows: View>: View {
     let title: String
     @ViewBuilder let rows: Rows

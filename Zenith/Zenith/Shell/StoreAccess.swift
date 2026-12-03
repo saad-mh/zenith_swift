@@ -11,7 +11,7 @@ extension EnvironmentValues {
 
 extension Calendar {
     /// Gregorian whatever the device uses, in the device's time zone: what periods and day labels are built with.
-    static var zenith: Calendar {
+    nonisolated static var zenith: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
         return calendar

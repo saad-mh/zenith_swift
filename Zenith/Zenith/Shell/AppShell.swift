@@ -3,6 +3,7 @@ import SwiftUI
 /// Three tabs, each with its own stack, and the Add transaction accessory above the tab bar.
 struct AppShell: View {
     @State private var router = Router()
+    @Environment(AppPreferences.self) private var preferences
 
     var body: some View {
         TabView(selection: $router.tab) {
@@ -28,7 +29,8 @@ struct AppShell: View {
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
         }
-        .sheet(item: $router.addRequest) { AddPlaceholder(request: $0) }
+        .sheet(item: $router.addRequest) { AddSheet(request: $0, router: router) }
+        .sensoryFeedback(.success, trigger: router.saves) { _, _ in preferences.hapticsEnabled }
         .environment(router)
     }
 }
