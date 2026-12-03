@@ -147,6 +147,37 @@ final class ZenithUITests: XCTestCase {
     }
 
     @MainActor
+    func testBudgetsShowAndAddOne() {
+        let app = launch("-sample-data")
+        openFromOverview("Budgets", in: app)
+        XCTAssertTrue(app.staticTexts["left this month"].waitForExistence(timeout: 10)
+            || app.otherElements.containing(NSPredicate(format: "label CONTAINS 'left this month'")).firstMatch.exists)
+        keepScreenshot("budgets", of: app)
+        app.buttons["New budget"].tap()
+        app.buttons.containing(NSPredicate(format: "label CONTAINS 'Category'")).firstMatch.tap()
+        app.buttons["Transport"].tap()
+        let limit = app.textFields["Monthly limit in ₹"]
+        limit.tap()
+        limit.typeText("2500")
+        app.buttons["Save"].tap()
+        let row = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Transport'")).firstMatch
+        scrollTo(row, in: app)
+        XCTAssertTrue(row.exists)
+        keepScreenshot("budgets-added", of: app)
+    }
+
+    @MainActor
+    func testBudgetsEmptyState() {
+        let app = launch()
+        openFromOverview("Budgets", in: app)
+        XCTAssertTrue(app.staticTexts["Set your first budget"].waitForExistence(timeout: 10))
+        keepScreenshot("budgets-empty", of: app)
+        app.buttons["Previous month"].tap()
+        XCTAssertTrue(app.staticTexts["No budgets were set for this month."].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["New budget"].exists)
+    }
+
+    @MainActor
     private func keepScreenshot(_ name: String, of app: XCUIApplication) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name

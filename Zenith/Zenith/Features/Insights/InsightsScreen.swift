@@ -157,8 +157,7 @@ struct InsightsScreen: View {
                 BudgetLineRow(
                     name: line.categoryId.flatMap { state.names.categories[$0] } ?? "Uncategorized",
                     spent: line.spent, limit: line.limit, pace: budgets.pace,
-                    status: line.status == .over ? "\(money(-line.left)) over" : "Nearing · \(money(line.left)) left",
-                    tone: line.status == .over ? .negative : .caution
+                    status: line.words(grouping: grouping), tone: line.status.tone
                 )
             }
             if onTrack > 0 {
