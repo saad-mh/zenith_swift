@@ -27,3 +27,13 @@ Locked on 2026-12-03 ([#2](https://github.com/saad-mh/zenith_swift/issues/2)).
   enforces what it protected).
 - Seeded default categories get fixed UUIDs. CloudKit does not merge records on those, so
   [#32](https://github.com/saad-mh/zenith_swift/issues/32) needs a pass that merges duplicates by that UUID.
+
+## Theme ([#3](https://github.com/saad-mh/zenith_swift/issues/3))
+
+- Colours are code (`Zenith/Zenith/Theme/ZenithColors.swift`), not an asset catalog: an asset colour switches on light
+  and dark only, not on the Colour or Monochrome palette, and code lets a unit test check contrast.
+- The app tint is `link`, not `primary`. Native controls draw the tint as text, and `primary` on white is below 4.5:1.
+- A filled (prominent) button tints with `primaryStrong` and draws its label in `onStrong`. `link` is light in dark mode,
+  so check any other filled control (a toggle in mono dark) in both dark palettes when a screen first uses it.
+- The asset `AccentColor` holds the Colour palette's `link` for system-drawn UI such as alerts. It does not follow
+  Monochrome.
