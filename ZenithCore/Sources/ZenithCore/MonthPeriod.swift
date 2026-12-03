@@ -30,6 +30,10 @@ public struct MonthPeriod: Hashable, Sendable {
 
     public func next(calendar: Calendar) -> MonthPeriod { shifted(by: 1, calendar) }
 
+    /// The same calendar days, bounded in `calendar`'s time zone: a period kept across a zone change would
+    /// otherwise disagree with dates read in the new one.
+    func rebased(to calendar: Calendar) -> MonthPeriod { shifted(by: 0, calendar) }
+
     private func shifted(by months: Int, _ calendar: Calendar) -> MonthPeriod {
         Self.starting(year: year, month: month + months, day: day, calendar)
     }
