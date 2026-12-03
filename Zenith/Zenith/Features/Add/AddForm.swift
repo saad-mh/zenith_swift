@@ -35,6 +35,14 @@ nonisolated enum AddKind: String, CaseIterable, Identifiable {
     }
 }
 
+/// One line of an itemised bill as typed, and who shares it.
+nonisolated struct DraftItem: Equatable, Identifiable, Sendable {
+    var id = UUID()
+    var amount = ""
+    var includesYou = true
+    var others: Set<UUID> = []
+}
+
 /// Everything typed so far. `text` is the merchant or note; the table has one column for both.
 nonisolated struct AddForm: Equatable, Sendable {
     var date: Date
@@ -50,6 +58,13 @@ nonisolated struct AddForm: Equatable, Sendable {
     var text = ""
     /// True once the user picks a category, so a suggestion never overrides the choice.
     var categoryPicked = false
+    /// Payees sharing an expense with the user.
+    var people: [UUID] = []
+    var splitMode = SplitMode.equal
+    /// What each of `people` owes, as typed.
+    var custom: [UUID: String] = [:]
+    var items: [DraftItem] = []
+    var sendRequest = false
 
     var kind: AddKind { AddKind(type) }
 
@@ -92,8 +107,61 @@ nonisolated struct AddForm: Equatable, Sendable {
         }
     }
 
+    /// What each of `people` owes, or nil when the typed figures don't fit the total.
+    func shares(decimalSeparator: String) -> [UUID: Int64]? {
+        guard let total = paise else { return nil }
+        let figure = { MoneyFormatter.parse($0, decimalSeparator: decimalSeparator) }
+        switch splitMode {
+        case .equal:
+            return Split.equal(total, others: people)
+        case .custom:
+            return Split.custom(
+                total,
+                amounts: Dictionary(people.map { ($0, figure(custom[$0] ?? "") ?? 0) }) { first, _ in first }
+            )
+        case .byItems:
+            return Split.byItems(
+                total, others: people,
+                items: items.compactMap { item in
+                    figure(item.amount).map { amount in
+                        SplitItem(
+                            amount: amount,
+                            participants: (item.includesYou ? [.you] : [])
+                                + people.filter(item.others.contains).map(Participant.payee)
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    /// What stops the split being saved, or nil when it can go ahead.
+    func splitProblem(decimalSeparator: String) -> String? {
+        if paise == nil { return AmountExpression.problem(amount) }
+        if people.isEmpty { return "Choose who shares this" }
+        // A figure that can't be read must not pass as nothing.
+        let typed = splitMode == .custom ? people.compactMap { custom[$0] }
+            : splitMode == .byItems ? items.map(\.amount) : []
+        if typed.contains(where: { !isFigure($0, decimalSeparator: decimalSeparator) }) { return "Check the amounts" }
+        if splitMode == .byItems,
+           let index = items.firstIndex(where: { !$0.includesYou && !people.contains(where: $0.others.contains) }) {
+            return "Choose who shares item \(index + 1)"
+        }
+        guard let shares = shares(decimalSeparator: decimalSeparator) else {
+            return "These add up to more than the total"
+        }
+        return shares.values.contains { $0 > 0 } ? nil : "Nobody owes anything yet"
+    }
+
+    /// Blank, zero or an amount.
+    private func isFigure(_ text: String, decimalSeparator: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        return MoneyFormatter.parse(trimmed, decimalSeparator: decimalSeparator) != nil
+            || trimmed.allSatisfy { $0 == "0" || String($0) == decimalSeparator }
+    }
+
     /// Whether there is anything worth keeping for later: picking a type alone is not.
-    var isBlank: Bool { amount.isEmpty && text.isEmpty && payeeId == nil }
+    var isBlank: Bool { amount.isEmpty && text.isEmpty && payeeId == nil && people.isEmpty }
 
     /// Switching kind forgets the category, which may not fit the new one.
     mutating func choose(_ next: AddKind) {
@@ -110,6 +178,7 @@ nonisolated struct AddForm: Equatable, Sendable {
         form.accountId = accountId.flatMap { accounts.contains($0) ? $0 : nil }
         form.toAccountId = toAccountId.flatMap { accounts.contains($0) ? $0 : nil }
         form.payeeId = payeeId.flatMap { payees.contains($0) ? $0 : nil }
+        form.people = people.filter(payees.contains)
         return form
     }
 }
