@@ -6,9 +6,13 @@ import ZenithCore
 
 /// Port of AppPreferencesStoreTest, plus bad stored values.
 @MainActor
-struct AppPreferencesTests {
+final class AppPreferencesTests {
     private let suite = "preferences-\(UUID().uuidString)"
     private var defaults: UserDefaults { UserDefaults(suiteName: suite)! }
+
+    deinit {
+        UserDefaults.standard.removePersistentDomain(forName: suite)
+    }
 
     @Test func defaultsOnAFreshInstall() {
         expectDefaults(AppPreferences(defaults: defaults))
@@ -33,7 +37,7 @@ struct AppPreferencesTests {
         saved.appLockEnabled = true
         saved.appLockGraceSeconds = 120
         saved.hideInAppSwitcher = false
-        saved.profileName = "Asha"
+        saved.profileName = " Asha "
         saved.upiID = " asha@upi "
         saved.countAddSheetOpen()
         saved.countAddSheetOpen()
@@ -82,10 +86,13 @@ struct AppPreferencesTests {
         defaults.set(99, forKey: "month_start_day")
         defaults.set(-5, forKey: "daily_reminder_minutes")
         defaults.set(-1, forKey: "app_lock_grace_seconds")
+        defaults.set(Int.max, forKey: "add_sheet_opens")
+        prefs.countAddSheetOpen()
 
         #expect(prefs.monthStartDay == 28)
         #expect(prefs.dailyReminderMinutes == 0)
         #expect(prefs.appLockGraceSeconds == 0)
+        #expect(prefs.addSheetOpens == 1_000_000)
     }
 
     @Test func unknownAndMistypedValuesReadAsDefaults() {

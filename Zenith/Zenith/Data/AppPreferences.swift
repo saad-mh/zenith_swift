@@ -2,8 +2,8 @@ import Foundation
 import Observation
 import ZenithCore
 
-/// The user's settings, kept in UserDefaults under the Android key names. A value that is missing, of the wrong
-/// type or out of range reads as the default.
+/// The user's settings, kept in UserDefaults under the Android key names. A value that is missing, unknown or of
+/// another type reads as the default (Foundation still reads 0 and 1 as a Bool), and a number out of range is clamped.
 @Observable
 final class AppPreferences {
     enum Key: String, CaseIterable {
@@ -114,9 +114,10 @@ final class AppPreferences {
         set { set(newValue, .hideInAppSwitcher) }
     }
 
+    /// Name and UPI id are trimmed on write: a form edits a copy and saves it, rather than binding to these.
     var profileName: String {
         get { value(.profileName) ?? "" }
-        set { set(newValue, .profileName) }
+        set { set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), .profileName) }
     }
 
     var upiID: String {
@@ -125,7 +126,7 @@ final class AppPreferences {
     }
 
     /// How often the add sheet has been opened for a new entry; paces the draft reminder.
-    var addSheetOpens: Int { max(value(.addSheetOpens) ?? 0, 0) }
+    var addSheetOpens: Int { min(max(value(.addSheetOpens) ?? 0, 0), 1_000_000) }
 
     func countAddSheetOpen() {
         set(addSheetOpens + 1, .addSheetOpens)
