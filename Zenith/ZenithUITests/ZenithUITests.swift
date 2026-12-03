@@ -192,15 +192,63 @@ final class ZenithUITests: XCTestCase {
     }
 
     @MainActor
+    private func row(_ text: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    @MainActor
     func testEditAndRepeatOpenTheSheet() {
-        let app = launch()
+        let app = launch("-sample-data")
         openFromOverview("Transactions", in: app)
-        for (button, title) in [("Edit sample", "Edit transaction"), ("Repeat sample", "Repeat transaction")] {
+        for (button, title) in [("Edit", "Edit transaction"), ("Repeat", "Repeat transaction")] {
+            let coffee = row("Third Wave Coffee", in: app)
+            XCTAssertTrue(coffee.waitForExistence(timeout: 10))
+            coffee.tap()
+            assertTitle("Entry", in: app)
+            // Below the fold of the half-height sheet.
+            scrollTo(app.buttons[button], in: app)
             app.buttons[button].tap()
             assertTitle(title, in: app)
             closeSheet(title, in: app)
             assertTitle("Transactions", in: app)
         }
+    }
+
+    @MainActor
+    func testDeletingASplitFromItsDetail() {
+        let app = launch("-sample-data")
+        openFromOverview("Transactions", in: app)
+        let dinner = row("Dinner", in: app)
+        XCTAssertTrue(dinner.waitForExistence(timeout: 10))
+        keepScreenshot("transactions", of: app)
+        dinner.tap()
+        assertTitle("Entry", in: app)
+        keepScreenshot("transactions-detail", of: app)
+        XCTAssertFalse(app.buttons["Edit"].exists)
+        scrollTo(app.buttons["Delete"], in: app)
+        app.buttons["Delete"].tap()
+        // The row's own button is still behind the dialog: confirm with the last one.
+        let confirm = app.buttons.matching(identifier: "Delete")
+        XCTAssertTrue(app.buttons["Keep it"].waitForExistence(timeout: 5) || confirm.count > 1)
+        confirm.element(boundBy: confirm.count - 1).tap()
+        XCTAssertTrue(dinner.waitForNonExistence(timeout: 10))
+        assertTitle("Transactions", in: app)
+    }
+
+    @MainActor
+    func testSearchNarrowsTheListAndSaysWhenNothingMatches() {
+        let app = launch("-sample-data")
+        openFromOverview("Transactions", in: app)
+        XCTAssertTrue(row("Third Wave Coffee", in: app).waitForExistence(timeout: 10))
+        let field = app.searchFields.firstMatch
+        if !field.exists { app.swipeDown() }
+        field.tap()
+        field.typeText("metro")
+        XCTAssertTrue(row("Third Wave Coffee", in: app).waitForNonExistence(timeout: 10))
+        XCTAssertTrue(row("Metro card", in: app).exists)
+        field.typeText("zzz")
+        XCTAssertTrue(app.staticTexts["No results"].waitForExistence(timeout: 10))
+        keepScreenshot("transactions-no-results", of: app)
     }
 
     @MainActor
