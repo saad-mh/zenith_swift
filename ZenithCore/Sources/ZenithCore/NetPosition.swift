@@ -25,7 +25,7 @@ public struct AccountBalance: Identifiable, Hashable, Sendable {
         }
         return accounts
             .filter { !$0.isDeleted }
-            .sorted { ($0.sortOrder, $0.name) < ($1.sortOrder, $1.name) }
+            .sorted { ($0.sortOrder, $0.name, $0.id.uuidString) < ($1.sortOrder, $1.name, $1.id.uuidString) }
             .map { AccountBalance(account: $0, balance: $0.openingBalance + movement[$0.id, default: 0]) }
     }
 }

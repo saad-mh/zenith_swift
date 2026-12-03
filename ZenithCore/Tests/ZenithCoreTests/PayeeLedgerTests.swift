@@ -54,6 +54,15 @@ struct PayeeLedgerTests {
         #expect(ledger.history.map(\.runningBalance) == [1_000, 600])
     }
 
+    @Test(arguments: 0..<8)
+    func aDueAndASettlementAtOneInstantKeepTheBalanceOpen(_ attempt: Int) {
+        // Random ids each time: the order must not depend on them.
+        let ledger = PayeeLedger([
+            item(.dueTo, 100, at: 1), item(.settlementFrom, 100, at: 2), item(.dueTo, 50, at: 2),
+        ])
+        #expect(ledger.oldestOpenAt == 1)
+    }
+
     @Test func deletedRowsAndOtherTypesAreIgnored() {
         let ledger = PayeeLedger([
             item(.dueTo, 1_000, at: 100), item(.dueTo, 9_999, at: 150, deleted: true), item(.expense, 9_999, at: 160),

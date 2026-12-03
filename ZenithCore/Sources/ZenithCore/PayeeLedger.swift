@@ -37,8 +37,7 @@ public struct PayeeLedger: Sendable {
     public init(_ transactions: [Transaction]) {
         let items = transactions
             .filter { !$0.isDeleted && Self.effect(of: $0) != nil }
-            // Ids carry no order, so ties on time fall back to when each was written.
-            .sorted { ($0.transactedAt, $0.createdAt, $0.id.uuidString) < ($1.transactedAt, $1.createdAt, $1.id.uuidString) }
+            .sorted { Self.order($0) < Self.order($1) }
         var running: Int64 = 0
         var runStart = 0
         var history: [LedgerEntry] = []
@@ -54,6 +53,13 @@ public struct PayeeLedger: Sendable {
         self.history = history
         oldestOpenAt = running == 0 ? nil : open.first?.transactedAt
         openDueCount = open.count { $0.type == .dueTo || $0.type == .dueFrom }
+    }
+
+    /// Ids carry no order, so ties on time fall back to when each was written, then dues before settlements,
+    /// so that identical timestamps never close a balance that a due keeps open.
+    private static func order(_ txn: Transaction) -> (Int64, Int64, Int, String) {
+        let settles = txn.type == .settlementFrom || txn.type == .settlementTo
+        return (txn.transactedAt, txn.createdAt, settles ? 1 : 0, txn.id.uuidString)
     }
 
     /// How a transaction moves the balance with its payee; nil if it does not.
