@@ -4,7 +4,6 @@ import ZenithCore
 struct InsightsScreen: View {
     @State private var model = InsightsModel()
     @Environment(AppPreferences.self) private var preferences
-    @Environment(Router.self) private var router
     @Environment(\.zenithColors) private var colors
     @Environment(\.numberGrouping) private var grouping
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -14,15 +13,21 @@ struct InsightsScreen: View {
     var body: some View {
         List {
             Group {
-                if model.failed {
-                    Label("Couldn't load your records. These figures may be out of date.", systemImage: "exclamationmark.triangle")
+                if model.failed, model.state == nil {
+                    ContentUnavailableView(
+                        "Couldn't load your records", systemImage: "exclamationmark.triangle",
+                        description: Text("Close Zenith and open it again.")
+                    )
+                } else if model.failed {
+                    Label("Couldn't refresh. These figures may be out of date.", systemImage: "exclamationmark.triangle")
                         .zenithStyle(.body)
                 }
                 if let state = model.state {
                     Section {
                         MonthSelector(
                             label: formatDate(state.period.startDate, "MMM yyyy", calendar: .zenith),
-                            nextEnabled: !state.isCurrentMonth,
+                            // From the model, so a month that failed to load can still be stepped back from.
+                            nextEnabled: model.monthsBack > 0,
                             onPrevious: model.previousMonth, onNext: model.nextMonth
                         )
                         .frame(maxWidth: .infinity)
@@ -30,7 +35,12 @@ struct InsightsScreen: View {
                     if state.history.enough {
                         content(state)
                     } else {
-                        NotEnoughHistory(history: state.history, spent: state.summary.expense)
+                        NotEnoughHistory(
+                            history: state.history, spent: state.summary.expense,
+                            title: state.isCurrentMonth
+                                ? "Spent so far this month"
+                                : "Spent in \(formatDate(state.period.startDate, "MMMM", calendar: .zenith))"
+                        )
                     }
                 }
                 Section {
@@ -58,8 +68,11 @@ struct InsightsScreen: View {
             if state.summary.expense == 0 {
                 Text("Nothing spent in this month.").zenithStyle(.body)
             } else {
-                DailySpendChart(daily: state.daily, days: state.period.days)
-                Text(DailySpendChart.summary(state.daily, grouping: grouping)).zenithStyle(.caption)
+                DailySpendChart(daily: state.daily, period: state.period)
+                Text(DailySpendChart.summary(state.daily, in: state.period, grouping: grouping))
+                    .zenithStyle(.caption)
+                    // The chart's own label already says it.
+                    .accessibilityHidden(true)
             }
         } header: {
             header("Day by day")
@@ -99,8 +112,8 @@ struct InsightsScreen: View {
                 }
                 figure("Spent per day") { AmountText(paise: state.spentPerDay, style: .heading) }
             }
-            if let kept = state.keptPercent {
-                Text(kept >= 0 ? "Kept \(kept)% of income" : "Spent \(-kept)% more than income").zenithStyle(.caption)
+            if let kept = state.keptText {
+                Text(kept).zenithStyle(.caption)
             }
             stack {
                 flow("Income", state.summary.income, symbol: "arrow.up.right", tint: colors.positive)
@@ -192,9 +205,9 @@ struct InsightsScreen: View {
 
     private func age(_ since: Date, today: Date) -> String {
         let calendar = Calendar.zenith
-        let days = calendar.dateComponents(
+        let days = max(calendar.dateComponents(
             [.day], from: calendar.startOfDay(for: since), to: calendar.startOfDay(for: today)
-        ).day ?? 0
+        ).day ?? 0, 0)
         return "\(days) \(days == 1 ? "day" : "days") · since \(dayLabel(since, today: today, calendar: calendar))"
     }
 
@@ -234,6 +247,7 @@ struct InsightsScreen: View {
 private struct NotEnoughHistory: View {
     let history: History
     let spent: Int64
+    let title: String
     @Environment(Router.self) private var router
 
     var body: some View {
@@ -247,7 +261,7 @@ private struct NotEnoughHistory: View {
                     .buttonStyle(.bordered)
             }
             VStack(alignment: .leading, spacing: ZenithSpacing.space1) {
-                Text("Spent so far this month").zenithStyle(.caption)
+                Text(title).zenithStyle(.caption)
                 AmountText(paise: spent, style: .display)
                 Text(history.entries == 1 ? "1 entry" : "\(history.entries) entries").zenithStyle(.caption)
             }

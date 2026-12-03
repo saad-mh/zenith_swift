@@ -70,8 +70,10 @@ nonisolated struct InsightsState: Sendable {
     let budgets: MonthBudgets
     let trend: MonthTrend
     let shares: [CategoryShare]
-    /// Spend for each day of the period so far, the first day first.
+    /// Spend for each day of the period, the first day first: up to today, or to a later dated entry.
     let daily: [Int64]
+    /// Days of the period that have begun.
+    let elapsedDays: Int
     let weeks: [WeekSpend]
     let shared: SharedBalanceSummary
     let names: TxnNames
@@ -82,8 +84,15 @@ nonisolated struct InsightsState: Sendable {
         summary.income <= 0 ? nil : Int(clamping: Int128(summary.net) * 100 / Int128(summary.income))
     }
 
-    /// In whole rupees, over the days of the period that have begun.
-    var spentPerDay: Int64 { summary.expense / Int64(max(daily.count, 1)) / 100 * 100 }
+    /// In whole rupees, over the days of the period that have begun. Entries dated later wait for their day.
+    var spentPerDay: Int64 { daily.prefix(elapsedDays).reduce(0, +) / Int64(max(elapsedDays, 1)) / 100 * 100 }
+
+    /// What was kept of the income, in words, or nil with no income.
+    var keptText: String? {
+        guard let kept = keptPercent else { return nil }
+        if summary.net >= 0 { return "Kept \(kept)% of income" }
+        return kept == 0 ? "Spent slightly more than income" : "Spent \(-kept)% more than income"
+    }
 
     /// The two budgets that most need a look, worst first.
     static func worst(_ lines: [BudgetLine]) -> [BudgetLine] {
@@ -102,22 +111,32 @@ extension ZenithStore {
         let all = try transactions()
         let names = try transactionNames()
         let shares = CategoryShare.top(SpendAnalytics.spendByCategory(all, period: period), names: names.categories)
-        let weekly = SpendAnalytics.weeklySpendByCategory(all, period: period, weekStart: weekStart, calendar: calendar)
-        let weeks = Dictionary(grouping: weekly, by: \.weekStart).map { start, rows in
-            WeekSpend(
-                start: start,
-                amounts: shares.map { share in
-                    rows.filter { share.categories.contains($0.categoryId) }.reduce(0) { $0 + $1.amount }
-                }
-            )
-        }.sorted { $0.start < $1.start }
+        let elapsed = BudgetRules.elapsedDays(period, today: today, calendar: calendar)
         let byDay = Dictionary(
             SpendAnalytics.dayTotals(all, period: period, calendar: calendar).map { ($0.date, $0.expense) }
         ) { first, _ in first }
-        let elapsed = BudgetRules.elapsedDays(period, today: today, calendar: calendar)
-        let daily = (0..<elapsed).map { offset in
-            calendar.date(byAdding: .day, value: offset, to: period.startDate)
-                .flatMap { byDay[calendar.startOfDay(for: $0)] } ?? 0
+        let dates = (0..<period.days).map { offset in
+            calendar.startOfDay(for: calendar.date(byAdding: .day, value: offset, to: period.startDate)!)
+        }
+        let spent = dates.map { byDay[$0] ?? 0 }
+        let shown = max(elapsed, (spent.lastIndex { $0 > 0 } ?? -1) + 1)
+        let weekly = Dictionary(
+            grouping: SpendAnalytics.weeklySpendByCategory(all, period: period, weekStart: weekStart, calendar: calendar),
+            by: \.weekStart
+        )
+        // Every week so far, so one without spending shows as nothing rather than going missing.
+        let first = weekStart == .sunday ? 1 : 2
+        let starts = Set(dates.prefix(shown).map { day in
+            let back = (calendar.component(.weekday, from: day) - first + 7) % 7
+            return max(calendar.startOfDay(for: calendar.date(byAdding: .day, value: -back, to: day)!), period.startDate)
+        })
+        let weeks = weekly.isEmpty ? [] : starts.sorted().map { start in
+            WeekSpend(
+                start: start,
+                amounts: shares.map { share in
+                    (weekly[start] ?? []).filter { share.categories.contains($0.categoryId) }.reduce(0) { $0 + $1.amount }
+                }
+            )
         }
         let money = all.filter { $0.type == .income || $0.type == .expense }
         return InsightsState(
@@ -128,7 +147,7 @@ extension ZenithStore {
                 calendar: calendar
             ),
             trend: SpendAnalytics.trend(all, ending: period, today: today, calendar: calendar),
-            shares: shares, daily: daily, weeks: weeks, shared: try sharedBalances(), names: names,
+            shares: shares, daily: Array(spent.prefix(shown)), elapsedDays: elapsed, weeks: weeks, shared: try sharedBalances(), names: names,
             history: History(entries: money.count, firstEntry: money.map(\.transactedAt).min().map(Date.init(millis:)))
         )
     }
@@ -155,6 +174,7 @@ final class InsightsModel {
             state = loaded
             failed = false
         } catch {
+            guard asked == monthsBack else { return }
             failed = true
         }
     }

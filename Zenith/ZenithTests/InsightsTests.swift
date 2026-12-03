@@ -79,7 +79,23 @@ struct InsightsTests {
         #expect(state.shares.map(\.name) == ["Food", "Transport"])
         // 1 October 2026 is a Thursday, so the 6th is in the next week.
         #expect(state.weeks.map(\.amounts) == [[30_000, 0], [10_000, 20_000]])
+        #expect(state.keptText == "Kept 94% of income")
         #expect(state.history.entries == 5)
+
+        // A later week with nothing spent is still there, and an entry dated ahead waits for its day.
+        try await store.save([txn(900_000, .expense, day(10, 28), food)])
+        let later = try await store.insights(
+            monthsBack: 0, monthStartDay: 1, weekStart: .monday, today: day(10, 20), calendar: kolkata
+        )
+        #expect(later.weeks.map(\.total) == [30_000, 30_000, 0, 0, 900_000])
+        #expect(later.daily.count == 28)
+        #expect(later.spentPerDay == 3_000)
+        try await store.save([txn(60_001, .expense, day(10, 2), food)])
+        try await store.save([txn(41_000, .expense, day(10, 2), food)])
+        let over = try await store.insights(
+            monthsBack: 0, monthStartDay: 1, weekStart: .monday, today: day(10, 20), calendar: kolkata
+        )
+        #expect(over.keptText == "Spent 6% more than income")
 
         let last = try await store.insights(
             monthsBack: 1, monthStartDay: 1, weekStart: .monday, today: day(10, 10), calendar: kolkata

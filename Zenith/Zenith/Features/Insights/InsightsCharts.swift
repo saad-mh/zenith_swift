@@ -11,30 +11,38 @@ private func spoken(_ paise: Int64, _ grouping: NumberFormat) -> String {
     MoneyFormatter.format(paise, grouping: grouping).spoken
 }
 
-/// Spending on each day of the period so far.
+/// Spending on each day of the period.
 struct DailySpendChart: View {
     let daily: [Int64]
-    let days: Int
+    let period: MonthPeriod
     @Environment(\.zenithColors) private var colors
     @Environment(\.numberGrouping) private var grouping
 
     var body: some View {
         Chart(Array(daily.enumerated()), id: \.offset) { day, paise in
-            BarMark(x: .value("Day", day + 1), y: .value("Spent", rupees(paise)))
+            BarMark(x: .value("Day", Self.date(day, in: period), unit: .day), y: .value("Spent", rupees(paise)))
                 .foregroundStyle(colors.chartColors[0])
         }
-        .chartXScale(domain: 0...(days + 1))
+        .chartXScale(domain: period.startDate...period.endDate)
         .chartYAxis(.hidden)
         .frame(height: 96)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Spending per day. \(Self.summary(daily, grouping: grouping))")
+        .accessibilityLabel("Spending per day. \(Self.summary(daily, in: period, grouping: grouping))")
     }
 
-    static func summary(_ daily: [Int64], grouping: NumberFormat) -> String {
+    static func summary(_ daily: [Int64], in period: MonthPeriod, grouping: NumberFormat) -> String {
         guard let most = daily.max(), most > 0, let day = daily.firstIndex(of: most) else { return "Nothing spent." }
-        return "Most on day \(day + 1): \(MoneyFormatter.format(most, grouping: grouping).text)."
+        let date = formatDate(date(day, in: period), "d MMM", calendar: .zenith)
+        return "Most on \(date): \(MoneyFormatter.format(most, grouping: grouping).text)."
+    }
+
+    private static func date(_ day: Int, in period: MonthPeriod) -> Date {
+        Calendar.zenith.date(byAdding: .day, value: day, to: period.startDate) ?? period.startDate
     }
 }
+
+/// A segment under this share of its chart is too thin to hold its number; the list beside it still names it.
+private let smallestNumbered = 0.08
 
 /// Six months of spending. The shown month is darker and outlined to its projection; the dashed rule is the average.
 struct TrendChart: View {
@@ -88,7 +96,9 @@ struct ShareChart: View {
                 .foregroundStyle(colors.chartColors[index % colors.chartColors.count])
                 // Numbered, so a slice is told apart without its colour.
                 .annotation(position: .overlay) {
-                    Text("\(index + 1)").font(.caption2.bold()).foregroundStyle(colors.surface)
+                    if Double(share.amount) >= Double(total) * smallestNumbered {
+                        Text("\(index + 1)").font(.caption2.bold()).foregroundStyle(colors.surface)
+                    }
                 }
         }
         .frame(height: 180)
@@ -141,7 +151,9 @@ struct WeeklyChart: View {
                         BarMark(x: .value("Week", label(week)), y: .value("Spent", rupees(paise)))
                             .foregroundStyle(colors.chartColors[index % colors.chartColors.count])
                             .annotation(position: .overlay) {
-                                Text("\(index + 1)").font(.caption2.bold()).foregroundStyle(colors.surface)
+                                if Double(paise) >= Double(weeks.map(\.total).max() ?? 0) * smallestNumbered {
+                                    Text("\(index + 1)").font(.caption2.bold()).foregroundStyle(colors.surface)
+                                }
                             }
                     }
                 }
