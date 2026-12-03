@@ -148,7 +148,7 @@ public func dayLabel(_ date: Date, today: Date, calendar: Calendar) -> String {
 }
 
 /// English month names whatever the device language, like the rest of the app's text.
-func formatDate(_ date: Date, _ format: String, calendar: Calendar) -> String {
+public func formatDate(_ date: Date, _ format: String, calendar: Calendar) -> String {
     dateFormatter(format, calendar: calendar).string(from: date)
 }
 
