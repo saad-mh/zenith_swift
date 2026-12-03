@@ -51,8 +51,8 @@ struct SplitScreen: View {
         .background(colors.surface)
         .navigationTitle(model.shareMessage == nil ? "Split" : "Saved")
         .navigationBarTitleDisplayMode(.inline)
-        // Nothing to go back to once it is written.
-        .navigationBarBackButtonHidden(model.shareMessage != nil)
+        // No leaving mid-write, and nothing to go back to after it. A failed save gives the button back.
+        .navigationBarBackButtonHidden(model.saving)
         .scrollDismissesKeyboard(.interactively)
     }
 
@@ -131,7 +131,7 @@ struct SplitScreen: View {
                     Toggle(name(id), isOn: Binding(
                         get: { item.others.contains(id) },
                         set: { on in
-                            edit(item.id) { if on { $0.others.insert(id) } else { $0.others.remove(id) } }
+                            edit(item.id) { if on { $0.others.append(id) } else { $0.others.removeAll { $0 == id } } }
                         }
                     ))
                 }
@@ -142,7 +142,7 @@ struct SplitScreen: View {
         }
         Section {
             Button("Add item", systemImage: "plus") {
-                model.change { $0.items.append(DraftItem(others: Set($0.people))) }
+                model.change { $0.items.append(DraftItem(others: $0.people)) }
             }
         } footer: {
             Text("Anything not listed is shared equally.")

@@ -6,6 +6,7 @@ struct AddSheet: View {
     @State private var model: AddModel
     @State private var showingDetails = false
     @State private var showingSplit = false
+    @State private var confirmingNoSplit = false
     @State private var keyPresses = 0
     @Environment(Router.self) private var router
     @Environment(AppPreferences.self) private var preferences
@@ -65,6 +66,12 @@ struct AddSheet: View {
         .presentationDetents([.large])
         .sensoryFeedback(.impact(weight: .light), trigger: keyPresses) { _, _ in preferences.hapticsEnabled }
         .reloadsFromStore { await model.load(from: $0, preferences: preferences) }
+        .alert("Save without splitting?", isPresented: $confirmingNoSplit) {
+            Button("Save without splitting", action: write)
+            Button("Keep editing", role: .cancel) {}
+        } message: {
+            Text("You've chosen people to share this with. To save their shares too, use Split with others.")
+        }
         .alert(model.failure ?? "", isPresented: failed) {
             // Nothing to show if the entry never loaded.
             Button("OK", role: .cancel) { if !model.ready { dismiss() } }
@@ -155,7 +162,16 @@ struct AddSheet: View {
         return parts.joined(separator: " · ")
     }
 
+    /// A split that has been set up is not dropped without asking.
     private func save() {
+        if model.canSplit && !form.people.isEmpty {
+            confirmingNoSplit = true
+        } else {
+            write()
+        }
+    }
+
+    private func write() {
         guard let store else { return }
         Task {
             guard await model.save(to: store, preferences: preferences) else { return }

@@ -210,9 +210,12 @@ final class AddModel {
                 if !isEdit { form.splitMode = preferences.defaultSplitMode }
             }
             // An edit keeps what the row names; anything new can only use what is still there.
+            let sharing = form.people.count
             if !isEdit { dropUnknownIds() }
             started = true
             ready = true
+            // Everyone else's share changes with one person gone, so say so.
+            if form.people.count < sharing { failure = "Someone in your draft split has been removed." }
         } catch {
             failure = error as? AddError == .entryGone ? Self.words(error) : "Couldn't load. Try again."
         }

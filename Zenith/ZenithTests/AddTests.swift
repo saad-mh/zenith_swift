@@ -98,6 +98,8 @@ struct SplitFormTests {
         #expect(problem(split) == "Check the amounts")
         split.custom[ravi] = "0"
         #expect(problem(split) == nil)
+        split.custom[ravi] = ".."
+        #expect(problem(split) == "Check the amounts")
         split.custom = [asha: "60,5"]
         #expect(split.shares(decimalSeparator: ",")?[asha] == 6050)
     }
@@ -106,6 +108,8 @@ struct SplitFormTests {
         var split = form(.byItems)
         split.items = [DraftItem(amount: "40", includesYou: false, others: [asha])]
         #expect(shares(split) == [asha: 6000, ravi: 2000] && problem(split) == nil)
+        split.items = [DraftItem(amount: "1.01", includesYou: false, others: [ravi, asha])]
+        #expect(shares(split)?[ravi] == (shares(split)?[asha] ?? 0) + 1)
         split.items.append(DraftItem(amount: "1", includesYou: false))
         #expect(problem(split) == "Choose who shares item 2")
     }
@@ -352,6 +356,18 @@ struct AddModelTests {
         #expect(!(await model.saveSplit(to: store, preferences: preferences, decimalSeparator: ".", now: today)))
         #expect(model.failure == "Someone in this split has been removed" && model.form.people.count == 1)
         #expect(try await store.transactions().isEmpty)
+    }
+
+    @Test func aDraftSplitSaysWhenSomeoneIsGone() async throws {
+        let store = try await store()
+        let drafts = Drafts()
+        let first = await open(.new, in: store, drafts: drafts)
+        first.change { $0.amount = "9" }
+        #expect(await first.addPayee("Asha", to: store) { $0.people.append($1) })
+        try await store.archivePayee(first.form.people[0])
+        let second = await open(.new, in: store, drafts: drafts)
+        #expect(second.ready && second.form.people.isEmpty)
+        #expect(second.failure == "Someone in your draft split has been removed.")
     }
 
     @Test func aDraftComesBackAsItWas() async throws {

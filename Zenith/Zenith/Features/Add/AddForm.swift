@@ -40,7 +40,8 @@ nonisolated struct DraftItem: Equatable, Identifiable, Sendable {
     var id = UUID()
     var amount = ""
     var includesYou = true
-    var others: Set<UUID> = []
+    /// In the order they were put on the line: that decides who gets an odd paisa.
+    var others: [UUID] = []
 }
 
 /// Everything typed so far. `text` is the merchant or note; the table has one column for both.
@@ -127,7 +128,7 @@ nonisolated struct AddForm: Equatable, Sendable {
                         SplitItem(
                             amount: amount,
                             participants: (item.includesYou ? [.you] : [])
-                                + people.filter(item.others.contains).map(Participant.payee)
+                                + item.others.filter(people.contains).map(Participant.payee)
                         )
                     }
                 }
@@ -156,8 +157,9 @@ nonisolated struct AddForm: Equatable, Sendable {
     /// Blank, zero or an amount.
     private func isFigure(_ text: String, decimalSeparator: String) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
-        return MoneyFormatter.parse(trimmed, decimalSeparator: decimalSeparator) != nil
-            || trimmed.allSatisfy { $0 == "0" || String($0) == decimalSeparator }
+        if trimmed.isEmpty || MoneyFormatter.parse(trimmed, decimalSeparator: decimalSeparator) != nil { return true }
+        return trimmed.contains("0") && trimmed.filter { String($0) == decimalSeparator }.count <= 1
+            && trimmed.allSatisfy { $0 == "0" || String($0) == decimalSeparator }
     }
 
     /// Whether there is anything worth keeping for later: picking a type alone is not.
