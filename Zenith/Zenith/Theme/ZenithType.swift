@@ -38,25 +38,30 @@ enum ZenithTextStyle: CaseIterable {
 private struct ZenithTextModifier: ViewModifier {
     @Environment(\.zenithColors) private var colors
     @ScaledMetric private var lineSpacing: CGFloat
+    @ScaledMetric private var tracking: CGFloat
     private let style: ZenithTextStyle
+    private let color: Color?
 
-    init(style: ZenithTextStyle) {
+    init(style: ZenithTextStyle, color: Color?) {
         self.style = style
+        self.color = color
+        _tracking = ScaledMetric(wrappedValue: style.tracking, relativeTo: style.relativeTo)
         _lineSpacing = ScaledMetric(wrappedValue: style.lineSpacing, relativeTo: style.relativeTo)
     }
 
     func body(content: Content) -> some View {
         content
             .font(style.font)
-            .tracking(style.tracking)
+            .tracking(tracking)
             .lineSpacing(lineSpacing)
-            .foregroundStyle(style == .caption ? colors.inkMuted : colors.ink)
+            .foregroundStyle(color ?? (style == .caption ? colors.inkMuted : colors.ink))
     }
 }
 
 extension View {
-    /// Font, tracking, line spacing and text colour of a Zenith style. Caption is muted.
-    func zenithStyle(_ style: ZenithTextStyle) -> some View {
-        modifier(ZenithTextModifier(style: style))
+    /// Font, tracking, line spacing and text colour of a Zenith style. Caption is muted, the rest are ink.
+    /// Pass `color` for anything else, such as a prominent button's label: an outer `foregroundStyle` cannot override.
+    func zenithStyle(_ style: ZenithTextStyle, color: Color? = nil) -> some View {
+        modifier(ZenithTextModifier(style: style, color: color))
     }
 }
