@@ -1,0 +1,29 @@
+# Decisions
+
+Locked on 2026-12-03 ([#2](https://github.com/saad-mh/zenith_swift/issues/2)).
+
+| Topic | Decision | Why |
+|---|---|---|
+| Deployment target | iOS 26.0, every target | The floating tab bar and glass controls are native from iOS 26. Lower targets need fallbacks and give up the look. |
+| Persistence | SwiftData; GRDB if the [#11](https://github.com/saad-mh/zenith_swift/issues/11) spike fails | Native, drives SwiftUI, no dependency. Five tables, every balance derived in code. GRDB maps almost 1:1 to Room. It would be the one allowed runtime dependency, and has no CloudKit support, so taking it reopens the sync decision. |
+| Domain | Local package `ZenithCore` with plain value types, not `@Model` classes | The Android domain is pure functions and its tests are the spec. Persistence maps to and from the value types. |
+| Identity | `UUID` on every row | Integer ids from two devices would collide under sync. |
+| Icons | SF Symbols; stored category keys `TAG`, `DINE`, `COMMUTE`, `BILL`, `MORE` kept | Exports and backups stay compatible with Android. |
+| Font | Work Sans, bundled with its OFL notice, scaling with Dynamic Type | Same look as Android. |
+| Navigation and state | `NavigationStack` with a typed route enum, `@Observable` view models, initialiser injection through the SwiftUI `Environment` | No DI framework. |
+| Cross-platform data | JSON export (`format: "zenith"`, `version: 1`) and `ZNTHBAK1` backup in the same wire format as Android: each platform imports the other's files without loss | A requirement: users can move over. Tested in #14 and #15. |
+| Dropped | Screen-transition settings, Hilt, Room, DataStore, the pill bar and the other custom controls in the README | Native replaces them. |
+| Sync | CloudKit-friendly schema now; sync itself after 1.0 ([#32](https://github.com/saad-mh/zenith_swift/issues/32)) | Adding UUIDs and CloudKit rules after release would need a data migration. |
+| Out of scope for 1.0 | Sync, widgets, App Intents, bank linking | Candidates for later. |
+
+## Details that bind later issues
+
+- Export and backup write integer ids, numbered per table from 1 at export time (Android treats 0 as unset); import
+  maps them back to UUIDs. A category with `isDefault` gets the fixed UUID for its `txnType`.
+- The split rule's `YOU = 0` becomes an explicit `.you` case.
+- 1.0 ships with sync off and no iCloud entitlement.
+- Every model follows the CloudKit rules: a default (or optional) on every property, optional relationships, no
+  unique constraints, an inverse on every relationship, no ordered relationships, no `deny` delete rule (the repository
+  enforces what it protected).
+- Seeded default categories get fixed UUIDs. CloudKit does not merge records on those, so
+  [#32](https://github.com/saad-mh/zenith_swift/issues/32) needs a pass that merges duplicates by that UUID.

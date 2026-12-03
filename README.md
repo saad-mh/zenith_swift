@@ -26,10 +26,13 @@ iCloud sync, widgets, App Intents, bank linking. Sync comes after 1.0 ([#32](htt
 schema is built for it from the start (UUID ids, defaults on every property, optional relationships), so it is a
 switch rather than a rewrite. Until then, data never leaves the device.
 
-## Stack (proposed, see [#2](https://github.com/saad-mh/zenith_swift/issues/2))
+## Stack
+
+Why, and the rest of the locked choices: [docs/decisions.md](docs/decisions.md).
 
 Swift 6, SwiftUI, SwiftData, Swift Charts, CryptoKit, Swift Testing. iOS 26 minimum, for the native floating
-tab bar and glass controls. No third-party runtime dependencies.
+tab bar and glass controls. No third-party runtime dependencies
+(GRDB only if the SwiftData spike fails).
 
 ## Layout
 
