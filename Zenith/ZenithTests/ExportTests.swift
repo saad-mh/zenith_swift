@@ -52,6 +52,23 @@ struct StoreExportTests {
         #expect(lines.dropFirst().map { $0.split(separator: ",")[2] } == ["0.06", "0.04", "0.02"])
     }
 
+    @Test func aFailedExportKeepsTheFileThatWasThere() async throws {
+        let folder = temporaryFile()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appending(path: "zenith.json")
+        try Data("old".utf8).write(to: file)
+        let store = try await seededStore()
+        try await store.replaceAll(
+            with: Snapshot(transactions: [ZenithCore.Transaction(amount: 1, type: .expense, transactedAt: 1, createdAt: 1)])
+        )
+
+        // Without a built-in category there is nowhere to file that row, so the export fails midway.
+        await #expect(throws: ImportError.self) { try await store.exportJSON(to: file, now: 1) }
+
+        #expect(try String(contentsOf: file, encoding: .utf8) == "old")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path()) == ["zenith.json"])
+    }
+
     @Test func aFileThatCannotBeReadChangesNothing() async throws {
         let store = try await sampleStore()
         let before = try await store.snapshot()

@@ -176,7 +176,8 @@ extension Snapshot {
     }
 
     private init(_ file: ExportFile) throws {
-        let categoryRows = file.categories ?? []
+        try file.checkRanges()
+        let categoryRows = file.categories
         // A built-in category keeps its fixed id; the first of each kind claims it.
         var fixed: [Int64: UUID] = [:]
         for row in categoryRows where row.isDefault {
@@ -188,10 +189,10 @@ extension Snapshot {
             if let id, !fixed.values.contains(id) { fixed[row.id] = id }
         }
         let categoryIDs = try newIDs(categoryRows.map(\.id), keeping: fixed, "category")
-        let accountIDs = try newIDs((file.accounts ?? []).map(\.id), "account")
-        let payeeIDs = try newIDs((file.payees ?? []).map(\.id), "payee")
-        let budgetIDs = try newIDs((file.budgets ?? []).map(\.id), "budget")
-        let transactionIDs = try newIDs((file.transactions ?? []).map(\.id), "transaction")
+        let accountIDs = try newIDs(file.accounts.map(\.id), "account")
+        let payeeIDs = try newIDs(file.payees.map(\.id), "payee")
+        let budgetIDs = try newIDs(file.budgets.map(\.id), "budget")
+        let transactionIDs = try newIDs(file.transactions.map(\.id), "transaction")
 
         func link(_ number: Int64?, _ ids: [Int64: UUID]) throws -> UUID? {
             guard let number else { return nil }
@@ -215,7 +216,7 @@ extension Snapshot {
             builtIn.isDefault && !categories.contains { $0.id == builtIn.id }
         }
         self.init(
-            transactions: try (file.transactions ?? []).map {
+            transactions: try file.transactions.map {
                 Transaction(
                     id: transactionIDs[$0.id]!, amount: $0.amount, type: try known($0.type),
                     transactedAt: $0.transactedAt, createdAt: $0.createdAt, updatedAt: $0.updatedAt,
@@ -224,21 +225,21 @@ extension Snapshot {
                     currency: $0.currency, isDeleted: $0.isDeleted, deletedAt: $0.deletedAt
                 )
             },
-            payees: (file.payees ?? []).map {
+            payees: file.payees.map {
                 Payee(
                     id: payeeIDs[$0.id]!, name: $0.name, avatarUri: $0.avatarUri, phone: $0.phone, upiId: $0.upiId,
                     createdAt: $0.createdAt, isDeleted: $0.isDeleted
                 )
             },
             categories: categories,
-            accounts: try (file.accounts ?? []).map {
+            accounts: try file.accounts.map {
                 Account(
                     id: accountIDs[$0.id]!, name: $0.name, type: try known($0.type), colorHex: $0.colorHex,
                     emoji: $0.emoji, sortOrder: $0.sortOrder, isDeleted: $0.isDeleted,
                     openingBalance: $0.openingBalance
                 )
             },
-            budgets: try (file.budgets ?? []).map {
+            budgets: try file.budgets.map {
                 Budget(
                     id: budgetIDs[$0.id]!, categoryId: try link($0.categoryId, categoryIDs),
                     limitAmount: $0.limitAmount, periodType: try known($0.periodType), startDate: $0.startDate,
@@ -302,9 +303,24 @@ private struct ExportFile: Decodable {
         let deletedAt: Int64?
     }
 
-    let categories: [CategoryRow]?
-    let accounts: [AccountRow]?
-    let payees: [PayeeRow]?
-    let budgets: [BudgetRow]?
-    let transactions: [TransactionRow]?
+    // All required: a restore replaces everything, so a missing table must not read as an empty one.
+    let categories: [CategoryRow]
+    let accounts: [AccountRow]
+    let payees: [PayeeRow]
+    let budgets: [BudgetRow]
+    let transactions: [TransactionRow]
+
+    /// Refuses figures that later sums or date arithmetic would overflow on. The bounds are far past real use:
+    /// ₹1,000 billion a row, and times tens of thousands of years out.
+    func checkRanges() throws {
+        let money: ClosedRange<Int64> = 0...100_000_000_000_000
+        let balance: ClosedRange<Int64> = -money.upperBound...money.upperBound
+        let time: ClosedRange<Int64> = -1_000_000_000_000_000...1_000_000_000_000_000
+        let amounts = transactions.map(\.amount) + budgets.map(\.limitAmount)
+        let times = transactions.flatMap { [$0.transactedAt, $0.createdAt, $0.updatedAt, $0.deletedAt ?? 0] }
+            + budgets.flatMap { [$0.startDate ?? 0, $0.endDate ?? 0] } + payees.map(\.createdAt)
+        guard amounts.allSatisfy(money.contains), accounts.allSatisfy({ balance.contains($0.openingBalance) }),
+            times.allSatisfy(time.contains)
+        else { throw ImportError.damaged("a figure out of range") }
+    }
 }

@@ -3,7 +3,7 @@ import SwiftData
 import ZenithCore
 
 extension ZenithStore {
-    /// Every table, archived rows included. Nothing is left at `url` if it fails.
+    /// Every table, archived rows included. A failure leaves whatever was at `url` as it was.
     func exportJSON(to url: URL, now: Int64, pageSize: Int = 500) throws {
         let tables = try tables()
         try writeFile(url) { write in
@@ -34,20 +34,24 @@ extension ZenithStore {
         }
     }
 
-    /// Replaces everything with the file's contents. A file that cannot be read changes nothing.
+    /// Replaces everything with the file's contents. A file that cannot be read changes nothing. Rows get new ids,
+    /// so the caller must also drop the preferences that name one (`AppPreferences.forgetDefaultRows`).
     func restore(exportedJSON data: Data) throws {
         try replaceAll(with: Snapshot(exportedJSON: data))
     }
 
+    // Written beside `url` and moved over it only once complete.
     private func writeFile(_ url: URL, _ body: (@escaping (String) throws -> Void) throws -> Void) throws {
-        try Data().write(to: url)
+        let partial = url.deletingLastPathComponent().appending(path: ".\(UUID().uuidString).partial")
         do {
-            let file = try FileHandle(forWritingTo: url)
+            try Data().write(to: partial)
+            let file = try FileHandle(forWritingTo: partial)
             defer { try? file.close() }
             try body { try file.write(contentsOf: Data($0.utf8)) }
             try file.synchronize()
+            _ = try FileManager.default.replaceItemAt(url, withItemAt: partial)
         } catch {
-            try? FileManager.default.removeItem(at: url)
+            try? FileManager.default.removeItem(at: partial)
             throw error
         }
     }

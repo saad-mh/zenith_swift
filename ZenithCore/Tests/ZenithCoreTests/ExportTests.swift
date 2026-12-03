@@ -57,7 +57,9 @@ struct ExportJSONTests {
     }
 
     @Test func aFileWithoutCategoriesStillGetsTheBuiltInOnes() throws {
-        let back = try Snapshot(exportedJSON: Data(#"{"format":"zenith","version":1}"#.utf8))
+        let empty = #"{"format":"zenith","version":1,"categories":[],"accounts":[],"payees":[],"budgets":[],"transactions":[]}"#
+
+        let back = try Snapshot(exportedJSON: Data(empty.utf8))
 
         #expect(back.categories.map(\.id) == [DefaultCategories.uncategorizedExpense, DefaultCategories.uncategorizedIncome])
     }
@@ -68,10 +70,16 @@ struct ExportJSONTests {
         #expect(throws: ImportError.notAZenithExport) { try reading(#"{"format":"other","version":1}"#) }
         #expect(throws: ImportError.newerVersion) { try reading(#"{"format":"zenith","version":99}"#) }
 
+        #expect(performing: { try reading(#"{"format":"zenith","version":1}"#) }, throws: { error in
+            if case .damaged = error as? ImportError { true } else { false }
+        })
+
         let good = String(decoding: try fixture("android-export"), as: UTF8.self)
         for (old, new) in [
             ("\"amount\":120050", "\"amount\":\"120050\""), ("\"type\":\"DUE_TO\"", "\"type\":\"GIFT\""),
-            ("\"payeeId\":3", "\"payeeId\":99"), ("{\"id\":2,\"name\":\"Old card\"", "{\"id\":1,\"name\":\"Old card\""),
+            ("\"payeeId\":3", "\"payeeId\":99"), ("\"amount\":120050", "\"amount\":9223372036854775807"),
+            ("\"amount\":120050", "\"amount\":-1"), ("\"transactions\":", "\"transaction\":"),
+            ("\"transactedAt\":1700000600000", "\"transactedAt\":9223372036854775807"), ("{\"id\":2,\"name\":\"Old card\"", "{\"id\":1,\"name\":\"Old card\""),
         ] {
             let bad = good.replacingOccurrences(of: old, with: new)
             #expect(bad != good)

@@ -149,13 +149,17 @@ public func dayLabel(_ date: Date, today: Date, calendar: Calendar) -> String {
 
 /// English month names whatever the device language, like the rest of the app's text.
 func formatDate(_ date: Date, _ format: String, calendar: Calendar) -> String {
+    dateFormatter(format, calendar: calendar).string(from: date)
+}
+
+func dateFormatter(_ format: String, calendar: Calendar) -> DateFormatter {
     let calendar = gregorian(calendar.timeZone)
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.calendar = calendar
     formatter.timeZone = calendar.timeZone
     formatter.dateFormat = format
-    return formatter.string(from: date)
+    return formatter
 }
 
 /// Dates are written in the Gregorian calendar even where the device uses another, such as the Buddhist one.

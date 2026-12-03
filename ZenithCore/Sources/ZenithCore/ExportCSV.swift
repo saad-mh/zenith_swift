@@ -8,9 +8,10 @@ public enum ExportCSV {
     public static func rows(
         _ transactions: [Transaction], names: TxnNames, filter: TxnFilter = .all, calendar: Calendar
     ) -> String {
-        transactions.filter { !$0.isDeleted && filter.matches($0) }.map { txn in
+        let formatter = dateFormatter("yyyy-MM-dd'T'HH:mm:ss", calendar: calendar)
+        return transactions.filter { !$0.isDeleted && filter.matches($0) }.map { txn in
             [
-                dateText(txn.transactedAt, calendar: calendar),
+                dateText(txn.transactedAt, formatter: formatter),
                 txn.type.rawValue,
                 plainAmount(txn.amount),
                 txn.currency,
@@ -23,11 +24,11 @@ public enum ExportCSV {
     }
 
     /// Local time as 2026-02-14T09:30:00, with milliseconds only when there are any.
-    private static func dateText(_ millis: Int64, calendar: Calendar) -> String {
+    private static func dateText(_ millis: Int64, formatter: DateFormatter) -> String {
         var fraction = millis % 1000
         if fraction < 0 { fraction += 1000 }
         let seconds = Date(timeIntervalSince1970: TimeInterval((millis - fraction) / 1000))
-        let text = formatDate(seconds, "yyyy-MM-dd'T'HH:mm:ss", calendar: calendar)
+        let text = formatter.string(from: seconds)
         guard fraction != 0 else { return text }
         var digits = String(format: "%03d", Int(fraction))
         while digits.hasSuffix("0") { digits.removeLast() }
