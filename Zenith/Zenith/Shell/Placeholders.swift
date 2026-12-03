@@ -71,6 +71,7 @@ struct SettingsPlaceholder: View {
             Section("Debug") {
                 NavigationLink("Swatches") { SwatchScreen() }
                 NavigationLink("Type") { TypeSpecimen() }
+                NavigationLink("Components") { ComponentGallery() }
             }
             #endif
         }
