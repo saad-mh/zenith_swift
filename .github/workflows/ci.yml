@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test ZenithCore
+        run: swift test --package-path ZenithCore
+      - name: Build and test the app
+        run: |
+          xcodebuild test -project Zenith/Zenith.xcodeproj -scheme Zenith \
+            -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.2' \
+            CODE_SIGNING_ALLOWED=NO
