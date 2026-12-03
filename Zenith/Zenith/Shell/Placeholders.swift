@@ -4,21 +4,16 @@ import SwiftUI
 
 /// Stands for a real person until the People screen lists them.
 private let samplePayee = UUID()
-private let sampleTransaction = UUID()
 
 struct RouteDestination: View {
     let route: Route
-    @Environment(Router.self) private var router
 
     var body: some View {
         switch route {
         case .budgets:
             BudgetsScreen()
         case .transactions:
-            PlaceholderList(title: "Transactions") {
-                Button("Edit sample") { router.addRequest = .edit(sampleTransaction) }
-                Button("Repeat sample") { router.addRequest = .repeating(sampleTransaction) }
-            }
+            TxnListScreen()
         case .people:
             PlaceholderList(title: "People") {
                 NavigationLink("Sample person", value: Route.payeeDetails(samplePayee))
