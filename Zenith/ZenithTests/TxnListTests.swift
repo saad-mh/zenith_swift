@@ -52,9 +52,12 @@ struct TxnListTests {
         #expect(days.map(\.total) == [-100, nil])
     }
 
-    @Test func totalsLeaveOutDebts() {
-        #expect(TxnTotals(days(TxnQuery())).spent == 100)
-        #expect(TxnTotals(days(TxnQuery(filter: .settlements))).spent == 0)
+    @Test func totalsMatchTheMonthSummaryAndLeaveOutDebts() {
+        let all = TxnTotals(days(TxnQuery()))
+        #expect(all.spent == 100 && all.income == 0)
+        #expect(all.spent == SpendAnalytics.summarize(sample().rows, period: period).expense)
+        let settlements = TxnTotals(days(TxnQuery(filter: .settlements)))
+        #expect(settlements.spent == 0 && settlements.income == 0)
     }
 
     @Test func theyOweFindsASplitByItsShare() {

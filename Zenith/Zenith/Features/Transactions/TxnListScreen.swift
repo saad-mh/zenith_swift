@@ -22,7 +22,11 @@ struct TxnListScreen: View {
         List {
             Group {
                 if model.failed {
-                    Label("Couldn't load your records.", systemImage: "exclamationmark.triangle").zenithStyle(.body)
+                    Label(
+                        model.state == nil ? "Couldn't load your records." : "Couldn't refresh. This list may be out of date.",
+                        systemImage: "exclamationmark.triangle"
+                    )
+                    .zenithStyle(.body)
                 }
                 if let state = model.state {
                     controls(state)
@@ -76,6 +80,8 @@ struct TxnListScreen: View {
         }
         .reloadsFromStore(id: [model.query.hashValue, preferences.monthStartDay, grouping.hashValue]) { store in
             await model.load(from: store, monthStartDay: preferences.monthStartDay, grouping: grouping)
+            // An entry that has left the list (a new month, a changed date) closes its sheet rather than blanking it.
+            if let open, let state = model.state, state.item(open.id) == nil { self.open = nil }
         }
     }
 
@@ -124,7 +130,7 @@ struct TxnListScreen: View {
     private func appliedFilters(_ state: TxnListState) -> String? {
         let applied = [
             state.query.filter == .all ? nil : state.query.filter.title,
-            state.query.categoryID.flatMap { state.names.categories[$0] },
+            state.categories.first { $0.id == state.query.categoryID }.map(filterName),
             state.query.accountID.flatMap { state.names.accounts[$0] },
         ].compactMap { $0 }
         return applied.isEmpty ? nil : "Showing: " + applied.joined(separator: " · ")
@@ -138,10 +144,7 @@ struct TxnListScreen: View {
             .pickerStyle(.menu)
             Picker("Category", selection: $model.query.categoryID) {
                 Text("All categories").tag(UUID?.none)
-                ForEach(state.categories) {
-                    Text($0.isDefault ? "\($0.name) (\($0.txnType == .income ? "income" : "expense"))" : $0.name)
-                        .tag(UUID?.some($0.id))
-                }
+                ForEach(state.categories) { Text(filterName($0)).tag(UUID?.some($0.id)) }
             }
             .pickerStyle(.menu)
             Picker("Account", selection: $model.query.accountID) {
@@ -152,6 +155,12 @@ struct TxnListScreen: View {
         } label: {
             Label("Filter", systemImage: "line.3.horizontal.decrease")
         }
+    }
+
+    /// The two built-in categories share a name, so theirs says which it is.
+    private func filterName(_ category: ZenithCore.Category) -> String {
+        guard category.isDefault else { return category.name }
+        return "\(category.name) (\(category.txnType == .income ? "income" : "expense"))"
     }
 
     private func row(_ item: TxnItem) -> some View {

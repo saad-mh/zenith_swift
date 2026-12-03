@@ -25,7 +25,13 @@ enum SampleData {
             _ amount: Int64, _ type: TxnType, daysAgo: Int, _ value: ZenithCore.Category, _ note: String,
             payee: PayeeRecord? = nil, account: AccountRecord? = nil, createdAt: Int64? = nil
         ) throws {
-            let at = calendar.date(byAdding: .day, value: -daysAgo, to: now)!.millis
+            var date = calendar.date(byAdding: .day, value: -daysAgo, to: now)!
+            // The last week's entries stay in this month even in its first days, so lists open on them.
+            if daysAgo <= 6 {
+                let start = MonthPeriod.containing(now, calendar: calendar).startDate
+                date = max(date, start.addingTimeInterval(Double(6 - daysAgo) * 60))
+            }
+            let at = date.millis
             let record = TransactionRecord()
             context.insert(record)
             record.apply(
