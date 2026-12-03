@@ -69,8 +69,10 @@ final class AppPreferencesTests {
         #expect(prefs.defaultIncomeCategory == .lastUsed)
         #expect(prefs.whatsappBold)
 
-        prefs.defaultAccountID = nil
+        prefs.forgetDefaultRows()
         #expect(prefs.defaultAccountID == nil)
+        #expect(prefs.defaultExpenseCategory == nil)
+        #expect(prefs.defaultIncomeCategory == .lastUsed)
         prefs.clear()
         expectDefaults(prefs)
         #expect(AppPreferences.Key.allCases.allSatisfy { defaults.object(forKey: $0.rawValue) == nil })

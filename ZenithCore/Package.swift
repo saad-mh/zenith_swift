@@ -17,6 +17,9 @@ let package = Package(
     ],
     targets: [
         .target(name: "ZenithCore", swiftSettings: settings),
-        .testTarget(name: "ZenithCoreTests", dependencies: ["ZenithCore"], swiftSettings: settings),
+        .testTarget(
+            name: "ZenithCoreTests", dependencies: ["ZenithCore"], resources: [.copy("Fixtures")],
+            swiftSettings: settings
+        ),
     ]
 )

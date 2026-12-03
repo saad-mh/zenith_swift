@@ -154,6 +154,13 @@ final class AppPreferences {
         MonthPeriod.containing(today, startDay: monthStartDay, calendar: calendar)
     }
 
+    /// Drops the choices that name a stored row, after a restore has given the rows new ids.
+    func forgetDefaultRows() {
+        defaultAccountID = nil
+        defaultExpenseCategory = defaultExpenseCategory == .lastUsed ? .lastUsed : nil
+        defaultIncomeCategory = defaultIncomeCategory == .lastUsed ? .lastUsed : nil
+    }
+
     /// Back to the defaults, for delete-all.
     func clear() {
         for key in Key.allCases { defaults.removeObject(forKey: key.rawValue) }
