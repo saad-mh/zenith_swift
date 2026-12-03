@@ -4,7 +4,7 @@ import SwiftUI
 struct ZenithApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            AppShell()
                 .zenithTheme()
         }
     }
