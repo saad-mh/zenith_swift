@@ -18,7 +18,7 @@ xcodebuild test -project Zenith/Zenith.xcodeproj -scheme Zenith \
   -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
-CI (`.github/workflows/ci.yml`) runs both on every push and PR.
+CI (`.github/workflows/ci.yml`) runs both on every PR and every push to `main`.
 
 ## Conventions
 
