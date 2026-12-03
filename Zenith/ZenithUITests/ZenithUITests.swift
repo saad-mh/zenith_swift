@@ -355,6 +355,35 @@ final class ZenithUITests: XCTestCase {
     }
 
     @MainActor
+    func testAddingACategory() {
+        let app = launch("-sample-data")
+        openFromInsights("Categories", in: app)
+        XCTAssertTrue(row("Food", in: app).waitForExistence(timeout: 10))
+        keepScreenshot("category-list", of: app)
+        app.buttons["Add category"].tap()
+        let name = app.textFields["Name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Snacks")
+        keepScreenshot("category-add", of: app)
+        app.buttons["Save"].tap()
+        let snacks = row("Snacks", in: app)
+        scrollTo(snacks, in: app)
+        // To the end of the list, clear of the accessory and tab bar that float over its bottom.
+        app.swipeUp()
+        keepScreenshot("category-before", of: app)
+        snacks.tap()
+        assertTitle("Edit category", in: app)
+    }
+
+    @MainActor
+    private func openFromInsights(_ title: String, in app: XCUIApplication) {
+        app.tabBars.buttons["Insights"].tap()
+        openFromOverview(title, in: app)
+        assertTitle(title, in: app)
+    }
+
+    @MainActor
     func testComponentGalleryOpens() {
         let app = launch()
         app.tabBars.buttons["Settings"].tap()

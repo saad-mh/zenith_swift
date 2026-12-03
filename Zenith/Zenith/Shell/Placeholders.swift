@@ -16,9 +16,9 @@ struct RouteDestination: View {
         case .payeeDetails(let id):
             PayeeScreen(id: id)
         case .categories:
-            PlaceholderList(title: "Categories") {
-                NavigationLink("Default category", value: Route.settings(.defaultCategory))
-            }
+            CategoriesScreen()
+        case .settings(.defaultCategory):
+            DefaultCategoryScreen()
         case .settings(let page):
             PlaceholderList(title: page.title) {}
         }
