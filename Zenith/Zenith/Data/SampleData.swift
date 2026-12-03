@@ -42,6 +42,17 @@ enum SampleData {
         try add(60_000, .dueTo, daysAgo: 1, food, "Dinner", payee: asha, createdAt: 1)
         try add(18_000, .expense, daysAgo: 2, transport, "Metro card", account: cash)
         try add(95_000, .expense, daysAgo: 35, food, "Groceries", account: cash)
+        try add(260_000, .expense, daysAgo: 20, DefaultCategories.all[4], "Electricity", account: cash)
+        try add(140_000, .expense, daysAgo: 64, transport, "Train", account: cash)
+        let period = MonthPeriod.containing(now, calendar: calendar)
+        for (value, limit) in [(nil, 2_000_000), (food, 150_000)] as [(ZenithCore.Category?, Int64)] {
+            let budget = BudgetRecord()
+            context.insert(budget)
+            budget.apply(
+                Budget(limitAmount: limit, startDate: period.startMillis, endDate: period.endMillis),
+                category: try value.flatMap { try category($0) }
+            )
+        }
         try context.save()
     }
 }
