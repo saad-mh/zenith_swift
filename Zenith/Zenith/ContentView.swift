@@ -12,6 +12,7 @@ struct ContentView: View {
             #if DEBUG
                 .toolbar {
                     NavigationLink("Swatches") { SwatchScreen() }
+                    NavigationLink("Type") { TypeSpecimen() }
                 }
             #endif
         }
