@@ -5,11 +5,15 @@ import ZenithCore
 private let quipSalt = Int.random(in: 0..<1_000)
 
 /// What the budget sheet was opened on.
-private enum Editing: Identifiable, Hashable {
-    case new
-    /// A nil category is the overall budget.
-    case line(categoryId: UUID?, limit: Int64)
+private struct Editing: Identifiable, Hashable {
+    enum Target: Hashable {
+        case new
+        /// A nil category is the overall budget.
+        case line(categoryId: UUID?, limit: Int64)
+    }
 
+    let period: MonthPeriod
+    let target: Target
     var id: Self { self }
 }
 
@@ -17,6 +21,7 @@ struct BudgetsScreen: View {
     @State private var model = BudgetsModel()
     @State private var editing: Editing?
     @State private var pickingMonth = false
+    @State private var saveFailed = false
     @Environment(AppPreferences.self) private var preferences
     @Environment(\.zenithStore) private var store
     @Environment(\.zenithColors) private var colors
@@ -56,17 +61,17 @@ struct BudgetsScreen: View {
         .navigationTitle("Budgets")
         .toolbar {
             if model.state?.month.editable == true {
-                Button("New budget", systemImage: "plus") { editing = .new }
+                Button("New budget", systemImage: "plus") { open(.new) }
             }
         }
-        .sheet(item: $editing) { target in
+        .sheet(item: $editing) { editing in
             if let state = model.state {
-                BudgetSheet(state: state, target: target) { categoryId, limit in
-                    guard let store else { return }
-                    Task { await model.save([(categoryId, limit)], to: store) }
+                BudgetSheet(state: state, target: editing.target) { categoryId, limit in
+                    guard let store else { return false }
+                    return await model.save([(categoryId, limit)], in: editing.period, to: store)
                 } onRemove: { categoryId in
-                    guard let store else { return }
-                    Task { await model.remove(categoryId, from: store) }
+                    guard let store else { return false }
+                    return await model.remove(categoryId, in: editing.period, from: store)
                 }
             }
         }
@@ -75,7 +80,7 @@ struct BudgetsScreen: View {
                 MonthPicker(history: state.history) { model.showMonth($0) }
             }
         }
-        .alert("Couldn't save the budget", isPresented: $model.saveFailed) {
+        .alert("Couldn't save the budgets", isPresented: $saveFailed) {
             Button("OK", role: .cancel) {}
         }
         .sensoryFeedback(trigger: model.saves) { _, _ in preferences.hapticsEnabled ? .success : nil }
@@ -114,7 +119,7 @@ struct BudgetsScreen: View {
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
             if month.editable, let overall = month.overall {
-                Button("Edit overall limit") { editing = .line(categoryId: nil, limit: overall.limit) }
+                Button("Edit overall limit") { open(.line(categoryId: nil, limit: overall.limit)) }
             }
         }
     }
@@ -138,7 +143,7 @@ struct BudgetsScreen: View {
                     Text(quip).zenithStyle(.caption)
                 }
                 if month.editable {
-                    Button { editing = .line(categoryId: line.categoryId, limit: line.limit) } label: { row }
+                    Button { open(.line(categoryId: line.categoryId, limit: line.limit)) } label: { row }
                         .accessibilityHint("Edit this budget")
                 } else {
                     row
@@ -158,11 +163,11 @@ struct BudgetsScreen: View {
                 if state.canCopyLastMonth {
                     Button("Copy last month's budgets") {
                         guard let store else { return }
-                        Task { await model.copyLastMonth(in: store) }
+                        Task { saveFailed = !(await model.copyLastMonth(into: state.month.period, in: store)) }
                     }
                     .buttonStyle(.bordered)
                 }
-                Button("Start from scratch") { editing = .new }
+                Button("Start from scratch") { open(.new) }
                     .buttonStyle(.bordered)
             }
         }
@@ -183,7 +188,8 @@ struct BudgetsScreen: View {
                 }
                 Button("Use suggested budgets") {
                     guard let store else { return }
-                    Task { await model.save(state.suggestions.map { ($0.categoryId, $0.limit) }, to: store) }
+                    let limits = state.suggestions.map { (categoryId: Optional($0.categoryId), limit: $0.limit) }
+                    Task { saveFailed = !(await model.save(limits, in: state.month.period, to: store)) }
                 }
             } header: {
                 Text("Suggested start").zenithStyle(.subheading).textCase(nil)
@@ -197,14 +203,21 @@ struct BudgetsScreen: View {
     }
 
     private func money(_ paise: Int64) -> String { MoneyFormatter.format(paise, grouping: grouping).text }
+
+    private func open(_ target: Editing.Target) {
+        guard let period = model.state?.month.period else { return }
+        editing = Editing(period: period, target: target)
+    }
 }
 
 /// Adds a budget, or changes or removes one.
 private struct BudgetSheet: View {
     let state: BudgetsState
-    let target: Editing
-    let onSave: (UUID?, Int64) -> Void
-    let onRemove: (UUID?) -> Void
+    let target: Editing.Target
+    /// Both answer whether the write went through; the sheet stays up with what was typed if not.
+    let onSave: (UUID?, Int64) async -> Bool
+    let onRemove: (UUID?) async -> Bool
+    @State private var failed = false
     @Environment(\.dismiss) private var dismiss
     @State private var choice: Choice?
     @State private var amount: String
@@ -214,7 +227,10 @@ private struct BudgetSheet: View {
         let categoryId: UUID?
     }
 
-    init(state: BudgetsState, target: Editing, onSave: @escaping (UUID?, Int64) -> Void, onRemove: @escaping (UUID?) -> Void) {
+    init(
+        state: BudgetsState, target: Editing.Target, onSave: @escaping (UUID?, Int64) async -> Bool,
+        onRemove: @escaping (UUID?) async -> Bool
+    ) {
         self.state = state
         self.target = target
         self.onSave = onSave
@@ -232,9 +248,12 @@ private struct BudgetSheet: View {
     }
 
     var body: some View {
-        let limit = MoneyFormatter.parse(amount)
+        let limit = MoneyFormatter.parse(amount, decimalSeparator: Locale.current.decimalSeparator ?? ".")
         NavigationStack {
             Form {
+                if target == .new, state.unbudgeted.isEmpty, state.month.overall != nil {
+                    Text("Every category already has a budget.").zenithStyle(.body)
+                }
                 if target == .new {
                     Picker("Category", selection: $choice) {
                         Text("Choose").tag(Choice?.none)
@@ -249,8 +268,7 @@ private struct BudgetSheet: View {
                     .focused($amountFocused)
                 if case .line(let categoryId, _) = target {
                     Button("Remove budget", role: .destructive) {
-                        onRemove(categoryId)
-                        dismiss()
+                        finish { await onRemove(categoryId) }
                     }
                 }
             }
@@ -262,15 +280,26 @@ private struct BudgetSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        if let choice, let limit { onSave(choice.categoryId, limit) }
-                        dismiss()
+                        guard let choice, let limit else { return }
+                        finish { await onSave(choice.categoryId, limit) }
                     }
                     .disabled(choice == nil || limit == nil)
                 }
             }
             .onAppear { amountFocused = target != .new }
+            .alert("Couldn't save the budget", isPresented: $failed) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("If the month has ended since you opened this, it can no longer be changed.")
+            }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    private func finish(_ write: @escaping () async -> Bool) {
+        Task {
+            if await write() { dismiss() } else { failed = true }
+        }
     }
 }
 

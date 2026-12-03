@@ -103,7 +103,6 @@ final class BudgetsModel {
     private(set) var monthsBack = 0
     /// Counts successful saves, for the haptic.
     private(set) var saves = 0
-    var saveFailed = false
 
     func showMonth(_ back: Int) {
         monthsBack = min(max(back, 0), BudgetsState.historyMonths - 1)
@@ -124,27 +123,27 @@ final class BudgetsModel {
         }
     }
 
-    func save(_ limits: [(categoryId: UUID?, limit: Int64)], to store: ZenithStore) async {
-        guard let period = state?.month.period else { return }
+    // The month is passed in, not read from `state`: a sheet left open over midnight must not move to the new one.
+
+    func save(_ limits: [(categoryId: UUID?, limit: Int64)], in period: MonthPeriod, to store: ZenithStore) async -> Bool {
         await write { try await store.saveBudgets(period, limits: limits, today: .now, calendar: .zenith) }
     }
 
-    func remove(_ categoryId: UUID?, from store: ZenithStore) async {
-        guard let period = state?.month.period else { return }
+    func remove(_ categoryId: UUID?, in period: MonthPeriod, from store: ZenithStore) async -> Bool {
         await write { try await store.removeBudget(categoryId, in: period, today: .now, calendar: .zenith) }
     }
 
-    func copyLastMonth(in store: ZenithStore) async {
-        guard let period = state?.month.period else { return }
+    func copyLastMonth(into period: MonthPeriod, in store: ZenithStore) async -> Bool {
         await write { _ = try await store.copyBudgetsFromPreviousMonth(period, today: .now, calendar: .zenith) }
     }
 
-    private func write(_ change: () async throws -> Void) async {
+    private func write(_ change: () async throws -> Void) async -> Bool {
         do {
             try await change()
             saves += 1
+            return true
         } catch {
-            saveFailed = true
+            return false
         }
     }
 }
