@@ -6,8 +6,9 @@ final class ZenithUITests: XCTestCase {
     }
 
     @MainActor
-    private func launch() -> XCUIApplication {
+    private func launch(_ data: String = "-empty-data", arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
+        app.launchArguments = [data] + arguments
         app.launch()
         return app
     }
@@ -68,13 +69,64 @@ final class ZenithUITests: XCTestCase {
 
     @MainActor
     private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<5 where !element.isHittable { app.swipeUp() }
+        _ = element.waitForExistence(timeout: 5)
+        for _ in 0..<12 where !(element.exists && element.isHittable) { app.swipeUp() }
+    }
+
+    @MainActor
+    func testFirstRunOverviewOffersToStart() {
+        let app = launch()
+        XCTAssertTrue(app.staticTexts["Start with one entry"].waitForExistence(timeout: 10))
+        app.buttons["Add your first transaction"].tap()
+        assertTitle("Add transaction", in: app)
+        closeSheet("Add transaction", in: app)
+        scrollTo(app.buttons["Add an account balance first"], in: app)
+        app.buttons["Add an account balance first"].tap()
+        assertTitle("Accounts", in: app)
+    }
+
+    @MainActor
+    func testOverviewShowsTheRecords() {
+        let app = launch("-sample-data")
+        XCTAssertTrue(app.staticTexts["Between friends"].waitForExistence(timeout: 10))
+        keepScreenshot("overview", of: app)
+        scrollTo(app.staticTexts["Third Wave Coffee"], in: app)
+        XCTAssertTrue(app.staticTexts["Third Wave Coffee"].exists || app.cells.containing(
+            NSPredicate(format: "label CONTAINS 'Third Wave Coffee'")).firstMatch.exists)
+        app.buttons["Profile and settings"].tap()
+        assertTitle("Settings", in: app)
+    }
+
+    @MainActor
+    func testOverviewAtTheLargestTextSize() {
+        let app = launch(
+            "-sample-data", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        )
+        assertTitle("Overview", in: app)
+        keepScreenshot("overview-largest-text", of: app)
+        scrollTo(app.buttons["People"], in: app)
+        app.buttons["People"].tap()
+        assertTitle("People", in: app)
+    }
+
+    @MainActor
+    private func keepScreenshot(_ name: String, of app: XCUIApplication) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor
+    private func openFromOverview(_ title: String, in app: XCUIApplication) {
+        scrollTo(app.buttons[title], in: app)
+        app.buttons[title].tap()
     }
 
     @MainActor
     func testEditAndRepeatOpenTheSheet() {
         let app = launch()
-        app.buttons["Transactions"].tap()
+        openFromOverview("Transactions", in: app)
         for (button, title) in [("Edit sample", "Edit transaction"), ("Repeat sample", "Repeat transaction")] {
             app.buttons[button].tap()
             assertTitle(title, in: app)
@@ -95,11 +147,11 @@ final class ZenithUITests: XCTestCase {
     @MainActor
     func testEveryDestinationOpensAndCloses() {
         let app = launch()
-        app.buttons["Transactions"].tap()
+        openFromOverview("Transactions", in: app)
         assertTitle("Transactions", in: app)
         back(in: app)
 
-        app.buttons["People"].tap()
+        openFromOverview("People", in: app)
         assertTitle("People", in: app)
         app.buttons["Sample person"].tap()
         assertTitle("Person", in: app)

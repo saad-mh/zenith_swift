@@ -5,7 +5,7 @@ enum AmountTone {
     case neutral, positive, negative
 }
 
-/// Amount in paise as ₹ with Indian grouping, a true minus and muted cents.
+/// Amount in paise as ₹ with the grouping from preferences, a true minus and muted cents.
 /// The sign is always in the text, so the tone is never the only signal.
 struct AmountText: View {
     let paise: Int64
@@ -13,9 +13,10 @@ struct AmountText: View {
     var tone = AmountTone.neutral
     var style = ZenithTextStyle.numeric
     @Environment(\.zenithColors) private var colors
+    @Environment(\.numberGrouping) private var grouping
 
     var body: some View {
-        let money = MoneyFormatter.format(paise, signed: signed)
+        let money = MoneyFormatter.format(paise, signed: signed, grouping: grouping)
         let cents = Text(money.cents.map { ".\($0)" } ?? "").foregroundStyle(colors.inkMuted)
         Text("\(Text(verbatim: "\(money.sign)₹\(money.whole)"))\(cents)")
             .foregroundStyle(color)

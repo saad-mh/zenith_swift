@@ -3,12 +3,11 @@ import SwiftUI
 /// Three tabs, each with its own stack, and the Add transaction accessory above the tab bar.
 struct AppShell: View {
     @State private var router = Router()
-    @State private var tab = AppTab.overview
 
     var body: some View {
-        TabView(selection: $tab) {
+        TabView(selection: $router.tab) {
             Tab("Overview", systemImage: "house", value: .overview) {
-                TabStack { OverviewPlaceholder() }
+                TabStack { OverviewScreen() }
             }
             Tab("Insights", systemImage: "chart.pie", value: .insights) {
                 TabStack { InsightsPlaceholder() }
@@ -25,6 +24,8 @@ struct AppShell: View {
                 Label("Add transaction", systemImage: "plus")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(.rect)
+                    // The accessory has a fixed height: past this size the words are cut off.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
         }
         .sheet(item: $router.addRequest) { AddPlaceholder(request: $0) }
@@ -43,5 +44,5 @@ private struct TabStack<Root: View>: View {
 }
 
 #Preview {
-    AppShell().zenithTheme()
+    AppShell().zenithTheme().environment(AppPreferences())
 }

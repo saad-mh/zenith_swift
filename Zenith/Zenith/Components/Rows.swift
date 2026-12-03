@@ -59,6 +59,7 @@ struct BudgetLineRow: View {
     let status: String
     let tone: StatusTone
     @Environment(\.zenithColors) private var colors
+    @Environment(\.numberGrouping) private var grouping
 
     var body: some View {
         let ratio = limit > 0 ? Double(spent) / Double(limit) : 0
@@ -75,7 +76,7 @@ struct BudgetLineRow: View {
                 paceTick: pace,
                 fill: tone == .negative ? colors.negative : tone == .caution ? colors.caution : nil
             )
-            Text("\(MoneyFormatter.format(spent).text) of \(MoneyFormatter.format(limit).text)")
+            Text("\(MoneyFormatter.format(spent, grouping: grouping).text) of \(MoneyFormatter.format(limit, grouping: grouping).text)")
                 .zenithStyle(.caption)
             StatusTag(text: status, tone: tone)
         }
