@@ -4,6 +4,7 @@ import SwiftUI
 @main
 struct ZenithApp: App {
     private let container: ModelContainer
+    @State private var preferences = AppPreferences()
 
     init() {
         // Stopping is the safe failure: deleting the store to get going again would lose the user's money records.
@@ -18,7 +19,8 @@ struct ZenithApp: App {
     var body: some Scene {
         WindowGroup {
             AppShell()
-                .zenithTheme()
+                .zenithTheme(mode: preferences.appearanceMode, palette: preferences.palette)
+                .environment(preferences)
         }
         .modelContainer(container)
     }

@@ -18,7 +18,7 @@ private struct ZenithTheme: ViewModifier {
 }
 
 extension View {
-    /// Applies the Zenith palette to this view tree. Mode and palette will come from preferences (#13).
+    /// Applies the Zenith palette to this view tree.
     func zenithTheme(mode: AppearanceMode = .system, palette: ZenithPalette = .colour) -> some View {
         modifier(ZenithTheme(palette: palette))
             .preferredColorScheme(mode.colorScheme)
