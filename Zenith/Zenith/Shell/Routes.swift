@@ -54,4 +54,9 @@ enum AddRequest: Hashable, Identifiable {
 final class Router {
     var tab = AppTab.overview
     var addRequest: AddRequest?
+    /// An unsaved new entry, kept while the sheet is closed.
+    // shortcut: memory only, so a draft is lost if the process dies; persist it if that matters.
+    var draft: AddForm?
+    /// Counts saved entries, for the haptic.
+    var saves = 0
 }

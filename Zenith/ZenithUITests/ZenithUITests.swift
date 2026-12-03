@@ -252,6 +252,42 @@ final class ZenithUITests: XCTestCase {
     }
 
     @MainActor
+    func testAddingASumFromTheKeypad() {
+        let app = launch()
+        app.buttons["Add transaction"].tap()
+        assertTitle("Add transaction", in: app)
+        for key in ["1", "2", "0", "Plus", "4", "5", "Decimal point", "5"] {
+            app.buttons[key].tap()
+        }
+        XCTAssertTrue(app.staticTexts["= ₹165.50"].waitForExistence(timeout: 5))
+        keepScreenshot("add-amount", of: app)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Details'")).firstMatch.tap()
+        assertTitle("Details", in: app)
+        let note = app.textFields["Merchant or note"]
+        note.tap()
+        note.typeText("Stationery")
+        keepScreenshot("add-details", of: app)
+        app.buttons["Save expense · ₹165.50"].tap()
+        XCTAssertTrue(app.navigationBars["Details"].waitForNonExistence(timeout: 10))
+        openFromOverview("Transactions", in: app)
+        XCTAssertTrue(row("Stationery", in: app).waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    func testAddingAtTheLargestTextSize() {
+        let app = launch(
+            "-empty-data", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        )
+        app.buttons["Add transaction"].tap()
+        assertTitle("Add transaction", in: app)
+        // Every key and Save are on screen without scrolling.
+        for key in ["1", "0", "Minus", "Backspace"] { XCTAssertTrue(app.buttons[key].isHittable) }
+        app.buttons["1"].tap()
+        XCTAssertTrue(app.buttons["Save expense · ₹1"].isHittable)
+        keepScreenshot("add-largest-text", of: app)
+    }
+
+    @MainActor
     func testComponentGalleryOpens() {
         let app = launch()
         app.tabBars.buttons["Settings"].tap()
