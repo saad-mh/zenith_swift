@@ -259,6 +259,13 @@ public struct PayeeSummary: Identifiable, Sendable {
     public let lastInteractionAt: Int64?
 
     public var id: UUID { payee.id }
+
+    public init(payee: Payee, ledger: PayeeLedger, transactionCount: Int, lastInteractionAt: Int64?) {
+        self.payee = payee
+        self.ledger = ledger
+        self.transactionCount = transactionCount
+        self.lastInteractionAt = lastInteractionAt
+    }
 }
 
 extension PayeeRepository where Self: TransactionRepository {
