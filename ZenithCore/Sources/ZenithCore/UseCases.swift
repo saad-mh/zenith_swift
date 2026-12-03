@@ -24,15 +24,32 @@ extension BudgetRepository {
     public func saveBudget(
         _ period: MonthPeriod, categoryId: UUID?, limit: Int64, today: Date, calendar: Calendar
     ) throws {
+        try saveBudgets(period, limits: [(categoryId, limit)], today: today, calendar: calendar)
+    }
+
+    /// Several limits for a month, all or none.
+    public func saveBudgets(
+        _ period: MonthPeriod, limits: [(categoryId: UUID?, limit: Int64)], today: Date, calendar: Calendar
+    ) throws {
         try requireEditable(period, today: today, calendar: calendar)
-        guard limit > 0 else { throw UseCaseError.amountNotPositive }
-        let existing = try budgets(startDate: period.startMillis).first { $0.categoryId == categoryId }
-        try save([
-            Budget(
-                id: existing?.id ?? UUID(), categoryId: categoryId, limitAmount: limit,
-                startDate: period.startMillis, endDate: period.endMillis
-            )
-        ])
+        guard limits.allSatisfy({ $0.limit > 0 }) else { throw UseCaseError.amountNotPositive }
+        let existing = try budgets(startDate: period.startMillis)
+        try save(
+            limits.map { categoryId, limit in
+                Budget(
+                    id: existing.first { $0.categoryId == categoryId }?.id ?? UUID(), categoryId: categoryId,
+                    limitAmount: limit, startDate: period.startMillis, endDate: period.endMillis
+                )
+            }
+        )
+    }
+
+    /// Takes a category's budget (nil: the overall one) out of the month.
+    public func removeBudget(_ categoryId: UUID?, in period: MonthPeriod, today: Date, calendar: Calendar) throws {
+        try requireEditable(period, today: today, calendar: calendar)
+        for budget in try budgets(startDate: period.startMillis) where budget.categoryId == categoryId {
+            try deactivateBudget(budget.id)
+        }
     }
 
     /// Copies last month's limits into a month that has none. Returns how many.
