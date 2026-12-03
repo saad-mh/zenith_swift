@@ -66,3 +66,11 @@ Locked on 2026-12-03 ([#2](https://github.com/saad-mh/zenith_swift/issues/2)).
 - Make the app's store with `ZenithStore.open`, which keeps its work off the main thread.
 - The protocols refine `Actor` and their requirements are synchronous, so a use case runs on the store without
   suspending: its read, check and write cannot be interleaved with another's.
+
+## Export ([#14](https://github.com/saad-mh/zenith_swift/issues/14))
+
+- Rows are numbered in UUID order, and import hands out new UUIDs that sort like the file's numbers, so a re-export
+  keeps the file's order. Built-in categories come first.
+- A transaction without a category is written under the built-in default for its direction.
+- The Android fixture in the package tests was written by hand from `DataTransferImpl`, not produced by the Android
+  app. Check a real export before release.

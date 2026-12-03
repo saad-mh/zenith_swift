@@ -206,15 +206,21 @@ actor ZenithStore: TransactionRepository, CategoryRepository, PayeeRepository, A
 
     // MARK: Everything
 
-    /// Every row, deleted ones included.
-    func snapshot() throws -> Snapshot {
+    /// Everything but the transactions.
+    func tables() throws -> Snapshot {
         Snapshot(
-            transactions: newestFirst(try fetch(TransactionRecord.self).map(\.value)),
             payees: sorted(try fetch(PayeeRecord.self).map(\.value)),
             categories: try categories(),
             accounts: sorted(try fetch(AccountRecord.self).map(\.value)),
             budgets: sorted(try fetch(BudgetRecord.self))
         )
+    }
+
+    /// Every row, deleted ones included.
+    func snapshot() throws -> Snapshot {
+        var snapshot = try tables()
+        snapshot.transactions = newestFirst(try fetch(TransactionRecord.self).map(\.value))
+        return snapshot
     }
 
     /// Wipes the store and loads `snapshot` in one save, so a failure leaves the old data.
