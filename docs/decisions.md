@@ -37,3 +37,8 @@ Locked on 2026-12-03 ([#2](https://github.com/saad-mh/zenith_swift/issues/2)).
   so check any other filled control (a toggle in mono dark) in both dark palettes when a screen first uses it.
 - The asset `AccentColor` holds the Colour palette's `link` for system-drawn UI such as alerts. It does not follow
   Monochrome.
+
+## App shell ([#5](https://github.com/saad-mh/zenith_swift/issues/5))
+
+- Add transaction is the tab bar's bottom accessory, so it is on every tab and on pushed screens.
+- The Add sheet is presented by the shell. A screen asks for it through `Router.addRequest`.

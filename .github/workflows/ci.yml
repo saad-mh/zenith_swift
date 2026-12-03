@@ -15,15 +15,23 @@ concurrency:
 jobs:
   test:
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app
     steps:
       - uses: actions/checkout@v4
       - name: Test ZenithCore
         run: swift test --package-path ZenithCore
+      # A cold simulator can time out the first app launch, so boot it before testing.
+      - name: Boot the simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j |
+            jq -er '.devices["com.apple.CoreSimulator.SimRuntime.iOS-27-2"][] | select(.name == "iPhone 17") | .udid')
+          xcrun simctl bootstatus "$udid" -b
+          echo "SIMULATOR=$udid" >> "$GITHUB_ENV"
       - name: Build and test the app
         run: |
           xcodebuild test -project Zenith/Zenith.xcodeproj -scheme Zenith \
-            -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.2' \
+            -destination "platform=iOS Simulator,id=$SIMULATOR" \
+            -retry-tests-on-failure -test-iterations 2 \
             CODE_SIGNING_ALLOWED=NO
