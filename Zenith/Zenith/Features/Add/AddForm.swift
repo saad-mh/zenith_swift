@@ -38,6 +38,8 @@ nonisolated enum AddKind: String, CaseIterable, Identifiable {
 /// Everything typed so far. `text` is the merchant or note; the table has one column for both.
 nonisolated struct AddForm: Equatable, Sendable {
     var date: Date
+    /// False while the date is just the day the entry was started.
+    var datePicked = false
     var type = TxnType.expense
     var amount = ""
     var categoryId: UUID?
@@ -89,6 +91,9 @@ nonisolated struct AddForm: Equatable, Sendable {
         case .transfer: "Save transfer"
         }
     }
+
+    /// Whether there is anything worth keeping for later: picking a type alone is not.
+    var isBlank: Bool { amount.isEmpty && text.isEmpty && payeeId == nil }
 
     /// Switching kind forgets the category, which may not fit the new one.
     mutating func choose(_ next: AddKind) {

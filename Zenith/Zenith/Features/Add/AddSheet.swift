@@ -34,6 +34,8 @@ struct AddSheet: View {
                     amount
                     choices
                 }
+                // A choice made before the row is in would be overwritten by it.
+                .disabled(!model.ready)
                 .padding(ZenithSpacing.space4)
             }
             .background(colors.surface)
@@ -131,10 +133,12 @@ struct AddSheet: View {
 
     /// What the details screen holds, in one line.
     private var summary: String {
-        let account = { (id: UUID?) in model.options.accounts.first { $0.id == id }?.name }
+        // A set id with no name belongs to something removed since.
+        let account = { (id: UUID?) in id.map { id in model.options.accounts.first { $0.id == id }?.name ?? "Removed" } }
         var parts = [dayLabel(form.date, today: .now, calendar: .zenith)]
         if form.needsPayee {
-            parts.append(model.options.payees.first { $0.id == form.payeeId }?.name ?? "Choose person")
+            let person = form.payeeId.map { id in model.options.payees.first { $0.id == id }?.name ?? "Removed" }
+            parts.append(person ?? "Choose person")
         }
         if form.kind == .transfer {
             parts.append("\(account(form.accountId) ?? "From") → \(account(form.toAccountId) ?? "To")")
@@ -195,7 +199,14 @@ private struct AddDetails: View {
                         "Merchant or note",
                         text: Binding(get: { form.text }, set: { model.setText($0, preferences: preferences) })
                     )
-                    DatePicker("Date", selection: field(\.date), displayedComponents: .date)
+                    DatePicker(
+                        "Date",
+                        selection: Binding(
+                            get: { form.date }, set: { date in model.change { $0.date = date; $0.datePicked = true } }
+                        ),
+                        // Nothing later than today, except the date an entry already has.
+                        in: ...max(.now, form.date), displayedComponents: .date
+                    )
                         .environment(\.calendar, .zenith)
                     if !model.categories.isEmpty { AddCategoryPicker(model: model) }
                 }

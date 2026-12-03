@@ -226,10 +226,49 @@ struct AddModelTests {
         model.change { $0.categoryId = DefaultCategories.uncategorizedExpense; $0.categoryPicked = true }
         model.setText("Third", preferences: preferences)
         #expect(model.form.categoryId == DefaultCategories.uncategorizedExpense)
+        let cleared = await open(.new, in: store)
+        cleared.setText("Thi", preferences: preferences)
+        cleared.setText("Thief", preferences: preferences)
+        #expect(cleared.form.categoryId == nil)
         preferences.fillCategoryFromPayee = false
         let off = await open(.new, in: store)
         off.setText("Thi", preferences: preferences)
         #expect(off.form.categoryId == nil)
+    }
+
+    @Test func onlyAPickedDateStaysWithADraft() async throws {
+        let store = try await store()
+        let drafts = Drafts()
+        let first = await open(.new, in: store, drafts: drafts)
+        first.change { $0.choose(.income) }
+        #expect(drafts.kept == nil)
+        first.change { $0.amount = "1"; $0.date = day(2) }
+        #expect(AddModel(.new, draft: drafts.kept, today: today) { _ in }.form.date == today)
+        first.change { $0.datePicked = true }
+        #expect(AddModel(.new, draft: drafts.kept, today: today) { _ in }.form.date == day(2))
+    }
+
+    @Test func aSavedEntryCannotBeSavedAgain() async throws {
+        let store = try await store()
+        let drafts = Drafts()
+        let model = await open(.new, in: store, drafts: drafts)
+        model.change { $0.amount = "1" }
+        #expect(await save(model, to: store))
+        model.change { $0.amount = "2" }
+        #expect(!(await save(model, to: store)))
+        #expect(drafts.kept == nil)
+        #expect(try await store.transactions().count == 1)
+    }
+
+    @Test func aRepeatDropsWhatHasBeenRemoved() async throws {
+        let store = try await store()
+        let old = ZenithCore.Transaction(
+            amount: 100, type: .expense, transactedAt: day(2).millis, createdAt: 5, accountId: cash.id
+        )
+        try await store.save([old])
+        try await store.archiveAccount(cash.id)
+        #expect(await open(.repeating(old.id), in: store).form.accountId == nil)
+        #expect(await open(.edit(old.id), in: store).form.accountId == cash.id)
     }
 
     @Test func aDraftComesBackAsItWas() async throws {

@@ -123,7 +123,9 @@ final class AddModel {
     /// False until the options, and the row being edited or repeated, are in.
     private(set) var ready = false
     private(set) var draftHint = false
+    /// Set while a save runs, and left set once it has gone through.
     private(set) var saving = false
+    private var addingPayee = false
     /// Why the last load or save did not go through.
     var failure: String?
     /// The category the edited entry already has.
@@ -139,7 +141,9 @@ final class AddModel {
         // Only a blank new entry reads and writes the draft.
         let blank = request == .new
         hadDraft = blank && draft != nil
-        form = (blank ? draft : nil) ?? AddForm(date: today)
+        var start = (blank ? draft : nil) ?? AddForm(date: today)
+        if !start.datePicked { start.date = today }
+        form = start
         self.keepDraft = blank ? keepDraft : { _ in }
     }
 
@@ -176,11 +180,20 @@ final class AddModel {
                 guard let row = try await store.transaction(id), !row.isDeleted else { throw AddError.entryGone }
                 fill(from: row)
             }
+            // An edit keeps what the row names; anything new can only use what is still there.
+            if !isEdit { dropUnknownIds() }
             started = true
             ready = true
         } catch {
-            failure = Self.words(error)
+            failure = error as? AddError == .entryGone ? Self.words(error) : "Couldn't load. Try again."
         }
+    }
+
+    private func dropUnknownIds() {
+        form = form.withKnownIds(
+            accounts: Set(options.accounts.map(\.id) + [original?.accountId].compactMap(\.self)),
+            payees: Set(options.payees.map(\.id) + [original?.payeeId].compactMap(\.self))
+        )
     }
 
     private func fill(from row: ZenithCore.Transaction) {
@@ -197,8 +210,10 @@ final class AddModel {
     }
 
     func change(_ transform: (inout AddForm) -> Void) {
+        // Nothing moves while a save is running, or after it: the sheet is on its way out.
+        guard !saving else { return }
         transform(&form)
-        keepDraft(form)
+        keepDraft(form.isBlank ? nil : form)
     }
 
     func setText(_ text: String, preferences: AppPreferences) {
@@ -206,16 +221,17 @@ final class AddModel {
             form.text = text
             guard preferences.fillCategoryFromPayee, !form.categoryPicked else { return }
             let allowed = Set(options.categories(for: form, kept: keptCategory).map(\.id))
-            if let suggested = suggestCategory(text, history: options.history, allowed: allowed) {
-                form.categoryId = suggested
-            }
+            // Nil too: an earlier suggestion goes when the text stops matching.
+            form.categoryId = suggestCategory(text, history: options.history, allowed: allowed)
         }
     }
 
     /// Creates a person and picks them.
     func addPayee(_ name: String, to store: ZenithStore) async -> Bool {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !clean.isEmpty else { return false }
+        guard !clean.isEmpty, !addingPayee else { return false }
+        addingPayee = true
+        defer { addingPayee = false }
         let payee = Payee(name: clean, createdAt: Date.now.millis)
         do {
             try await store.save(payee)
@@ -232,7 +248,6 @@ final class AddModel {
     func save(to store: ZenithStore, preferences: AppPreferences, now: Date = .now) async -> Bool {
         guard ready, !saving, form.problem == nil else { return false }
         saving = true
-        defer { saving = false }
         do {
             try await store.saveEntry(
                 form, replacing: original?.id,
@@ -248,11 +263,9 @@ final class AddModel {
             // Whatever was chosen may be gone: show the form as it now stands.
             if let fresh = try? await store.addOptions() {
                 options = fresh
-                form = form.withKnownIds(
-                    accounts: Set(fresh.accounts.map(\.id) + [original?.accountId].compactMap(\.self)),
-                    payees: Set(fresh.payees.map(\.id) + [original?.payeeId].compactMap(\.self))
-                )
+                dropUnknownIds()
             }
+            saving = false
             return false
         }
     }
