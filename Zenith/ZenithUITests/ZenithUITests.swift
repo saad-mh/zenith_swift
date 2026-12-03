@@ -84,6 +84,15 @@ final class ZenithUITests: XCTestCase {
     }
 
     @MainActor
+    func testComponentGalleryOpens() {
+        let app = launch()
+        app.tabBars.buttons["Settings"].tap()
+        scrollTo(app.buttons["Components"], in: app)
+        app.buttons["Components"].tap()
+        assertTitle("Components", in: app)
+    }
+
+    @MainActor
     func testEveryDestinationOpensAndCloses() {
         let app = launch()
         app.buttons["Transactions"].tap()

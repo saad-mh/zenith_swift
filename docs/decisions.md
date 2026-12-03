@@ -42,3 +42,9 @@ Locked on 2026-12-03 ([#2](https://github.com/saad-mh/zenith_swift/issues/2)).
 
 - Add transaction is the tab bar's bottom accessory, so it is on every tab and on pushed screens.
 - The Add sheet is presented by the shell. A screen asks for it through `Router.addRequest`.
+
+## UI kit ([#6](https://github.com/saad-mh/zenith_swift/issues/6))
+
+- Rows take plain values, not domain types: `TxnItem` (#8) and `BudgetLine` (#9) do not exist yet. The M2 screens map
+  to them.
+- Avatar and category tints use Java's `String.hashCode`, so a name keeps the colour it has on Android.
