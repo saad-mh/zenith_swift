@@ -70,8 +70,8 @@ struct OverviewTests {
     }
 
     @Test func aFreshInstallHasNoRecentRows() async throws {
-        let state = try await OverviewState.load(
-            from: try await seededStore(), monthStartDay: 1, today: day(10, 3), calendar: kolkata, grouping: .indian
+        let state = try await seededStore().overview(
+            monthStartDay: 1, today: day(10, 3), calendar: kolkata, grouping: .indian
         )
 
         #expect(state.recent.isEmpty)
@@ -88,8 +88,8 @@ struct OverviewTests {
         )
         try await store.save((1...6).map { expense(Int64($0), day(10, $0 <= 2 ? 3 : 1).addingTimeInterval(Double(-$0))) })
 
-        let state = try await OverviewState.load(
-            from: store, monthStartDay: 1, today: day(10, 3), calendar: kolkata, grouping: .indian
+        let state = try await store.overview(
+            monthStartDay: 1, today: day(10, 3), calendar: kolkata, grouping: .indian
         )
 
         #expect(state.recent.map(\.label) == ["Today", "1 Oct"])

@@ -5,7 +5,7 @@ enum AmountTone {
     case neutral, positive, negative
 }
 
-/// Amount in paise as ₹ with Indian grouping, a true minus and muted cents.
+/// Amount in paise as ₹ with the grouping from preferences, a true minus and muted cents.
 /// The sign is always in the text, so the tone is never the only signal.
 struct AmountText: View {
     let paise: Int64

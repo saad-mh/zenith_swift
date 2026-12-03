@@ -14,6 +14,10 @@ struct OverviewScreen: View {
         List {
             Group {
                 if let state = model.state {
+                    if model.failed {
+                        Label("Couldn't refresh. These figures may be out of date.", systemImage: "exclamationmark.triangle")
+                            .zenithStyle(.body)
+                    }
                     content(state)
                 } else if model.failed {
                     ContentUnavailableView(
@@ -170,11 +174,17 @@ private struct CumulativeLine: View {
     }
 
     // Floating point only to place points; no figure is read back from it.
+    @ChartContentBuilder
     private func line(_ totals: [Int64], series: String, color: Color, style: StrokeStyle) -> some ChartContent {
         ForEach(Array(totals.enumerated()), id: \.offset) { day, paise in
             LineMark(x: .value("Day", day + 1), y: .value("Spent", Double(paise) / 100), series: .value("Month", series))
                 .foregroundStyle(color)
                 .lineStyle(style)
+        }
+        // One day makes no line: on a period's first day, show where it stands.
+        if totals.count == 1 {
+            PointMark(x: .value("Day", 1), y: .value("Spent", Double(totals[0]) / 100))
+                .foregroundStyle(color)
         }
     }
 }

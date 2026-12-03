@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import ZenithCore
 
@@ -20,20 +21,26 @@ extension Calendar {
 private struct StoreReload<ID: Hashable>: ViewModifier {
     @Environment(\.zenithStore) private var store
     @Environment(\.scenePhase) private var scenePhase
+    @State private var dayChanges = 0
     let id: ID
     let load: (ZenithStore) async -> Void
 
     func body(content: Content) -> some View {
-        // Also restarted on coming back to the app: the day may have changed.
-        content.task(id: Key(id: id, active: scenePhase == .active)) {
-            guard let store else { return }
-            for await _ in await store.changes() { await load(store) }
-        }
+        // Also restarted on coming back to the app and at midnight: "today" may be another day.
+        content
+            .task(id: Key(id: id, active: scenePhase == .active, day: dayChanges)) {
+                guard let store else { return }
+                for await _ in await store.changes() { await load(store) }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
+                dayChanges += 1
+            }
     }
 
     private struct Key: Hashable {
         let id: ID
         let active: Bool
+        let day: Int
     }
 }
 

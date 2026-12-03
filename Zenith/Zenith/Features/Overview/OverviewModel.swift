@@ -3,7 +3,7 @@ import Observation
 import ZenithCore
 
 /// Spending so far this month, and the month before it up to the same day.
-struct MonthSpend: Equatable {
+nonisolated struct MonthSpend: Equatable, Sendable {
     let period: MonthPeriod
     let spent: Int64
     let lastAtSamePoint: Int64
@@ -31,7 +31,7 @@ struct MonthSpend: Equatable {
 }
 
 /// The oldest balance someone still owes the user.
-struct Nudge: Equatable {
+nonisolated struct Nudge: Equatable, Sendable {
     let line: PayeeBalanceLine
     let daysOpen: Int
 
@@ -54,8 +54,8 @@ struct Nudge: Equatable {
     }
 }
 
-struct OverviewState {
-    struct Day: Identifiable {
+nonisolated struct OverviewState: Sendable {
+    struct Day: Identifiable, Sendable {
         let label: String
         var items: [TxnItem]
         var id: String { label }
@@ -69,30 +69,30 @@ struct OverviewState {
     let nudge: Nudge?
     /// The latest entries by day, newest first. Empty on a fresh install.
     let recent: [Day]
+}
 
-    static func load(
-        from store: ZenithStore, monthStartDay: Int, today: Date, calendar: Calendar, grouping: NumberFormat
-    ) async throws -> OverviewState {
-        let all = try await store.transactions()
-        let names = try await store.transactionNames()
-        let shared = try await store.sharedBalances()
-        let net = try await store.netPosition()
+extension ZenithStore {
+    /// One read of the store, so every figure comes from the same rows, and the sums stay off the main actor.
+    func overview(monthStartDay: Int, today: Date, calendar: Calendar, grouping: NumberFormat) throws -> OverviewState {
+        let all = try transactions()
+        let shared = try sharedBalances()
         let period = MonthPeriod.containing(today, startDay: monthStartDay, calendar: calendar)
         let cumulative = SpendAnalytics.cumulativeSpend(
             all, period: period, previous: period.previous(calendar: calendar), calendar: calendar
         )
         // Folded before counting, so a split counts as one of the five.
-        var days: [Day] = []
-        for item in TxnItems.of(all, names: names, grouping: grouping).prefix(recentCount) {
+        var days: [OverviewState.Day] = []
+        let items = TxnItems.of(all, names: try transactionNames(), grouping: grouping)
+        for item in items.prefix(OverviewState.recentCount) {
             let label = dayLabel(Date(millis: item.txn.transactedAt), today: today, calendar: calendar)
             if days.last?.label == label {
                 days[days.count - 1].items.append(item)
             } else {
-                days.append(Day(label: label, items: [item]))
+                days.append(OverviewState.Day(label: label, items: [item]))
             }
         }
         return OverviewState(
-            netPosition: net,
+            netPosition: NetPosition(accounts: AccountBalance.of(try accounts(), transactions: all), shared: shared),
             spend: MonthSpend(period: period, cumulative: cumulative, today: today, calendar: calendar),
             shared: shared, nudge: Nudge(shared: shared, today: today, calendar: calendar), recent: days
         )
@@ -107,8 +107,8 @@ final class OverviewModel {
 
     func load(from store: ZenithStore, monthStartDay: Int, grouping: NumberFormat) async {
         do {
-            state = try await OverviewState.load(
-                from: store, monthStartDay: monthStartDay, today: .now, calendar: .zenith, grouping: grouping
+            state = try await store.overview(
+                monthStartDay: monthStartDay, today: .now, calendar: .zenith, grouping: grouping
             )
             failed = false
         } catch {
