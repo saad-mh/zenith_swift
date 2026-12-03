@@ -36,7 +36,7 @@ struct CategoryIconOption {
     /// Drawn when `key` is not in the set: a stored emoji is shown as it is; anything else (no key, or a
     /// key from a newer version) becomes the name's initial.
     static func fallbackGlyph(key: String?, name: String) -> String {
-        if let key, !key.trimmingCharacters(in: .whitespaces).isEmpty,
+        if let key, !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
            !key.contains(where: { $0.isLetter || $0.isNumber }) {
             return key
         }

@@ -30,7 +30,12 @@ struct ProgressTrack: View {
         .frame(height: height)
         .accessibilityElement()
         .accessibilityLabel(label)
-        .accessibilityValue(fraction.formatted(.percent.precision(.fractionLength(0))))
+        .accessibilityValue(Self.percent(progress))
+    }
+
+    /// Whole percent, rounded down and not capped, so the spoken and written figures agree.
+    static func percent(_ ratio: Double) -> String {
+        max(ratio, 0).formatted(.percent.precision(.fractionLength(0)).rounded(rule: .towardZero))
     }
 }
 

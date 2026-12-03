@@ -41,6 +41,8 @@ struct TxnItemRow: View {
                 AmountText(paise: amount, signed: true, tone: amount > 0 ? .positive : .neutral)
                 if let caption { Text(caption).zenithStyle(.caption) }
             }
+            // The amount takes its width first, so it is not shrunk while the title column has room to give.
+            .layoutPriority(1)
         }
         .accessibilityElement(children: .combine)
     }
@@ -64,8 +66,7 @@ struct BudgetLineRow: View {
             HStack {
                 Text(name).zenithStyle(.bodyStrong)
                 Spacer()
-                Text(ratio.formatted(.percent.precision(.fractionLength(0)).rounded(rule: .towardZero)))
-                    .zenithStyle(.numeric)
+                Text(ProgressTrack.percent(ratio)).zenithStyle(.numeric)
             }
             ProgressTrack(
                 progress: ratio,

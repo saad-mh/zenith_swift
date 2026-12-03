@@ -14,7 +14,10 @@ struct MonthSelector: View {
         HStack(spacing: ZenithSpacing.space1) {
             step("Previous month", "chevron.left", onPrevious)
             if let onLabelTap {
-                Button(action: onLabelTap) { title }.accessibilityHint("Choose month")
+                Button(action: onLabelTap) {
+                    title.padding(.horizontal, ZenithSpacing.space2).frame(minHeight: 44).contentShape(.rect)
+                }
+                .accessibilityHint("Choose month")
             } else {
                 title
             }

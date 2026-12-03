@@ -28,9 +28,14 @@ struct ComponentTests {
         }
     }
 
+    @Test(arguments: [(1.15, "115%"), (0.996, "99%"), (0, "0%"), (-0.2, "0%")])
+    func percentIsRoundedDownAndNotCapped(ratio: Double, text: String) {
+        #expect(ProgressTrack.percent(ratio) == text)
+    }
+
     @Test func unknownAndMissingKeysFallBack() {
         #expect(CategoryIconOption.named("FROM_THE_FUTURE") == nil)
-        for key in ["FROM_THE_FUTURE", "", nil] {
+        for key in ["FROM_THE_FUTURE", "", " \n", nil] {
             #expect(CategoryIconOption.fallbackGlyph(key: key, name: "coffee") == "C")
         }
         #expect(CategoryIconOption.fallbackGlyph(key: "🏷️", name: "coffee") == "🏷️")

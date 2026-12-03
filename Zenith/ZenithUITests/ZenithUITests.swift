@@ -87,13 +87,9 @@ final class ZenithUITests: XCTestCase {
     func testComponentGalleryOpens() {
         let app = launch()
         app.tabBars.buttons["Settings"].tap()
-        // The debug section is below the fold.
-        app.swipeUp()
+        scrollTo(app.buttons["Components"], in: app)
         app.buttons["Components"].tap()
         assertTitle("Components", in: app)
-        let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.lifetime = .keepAlways
-        add(shot)
     }
 
     @MainActor
