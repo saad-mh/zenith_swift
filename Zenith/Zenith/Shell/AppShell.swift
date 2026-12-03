@@ -18,9 +18,14 @@ struct AppShell: View {
             }
         }
         .tabViewBottomAccessory {
-            Button("Add transaction", systemImage: "plus") { router.addRequest = .new }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(.rect)
+            Button {
+                router.addRequest = .new
+            } label: {
+                // Sized on the label, so the whole accessory is the tap target.
+                Label("Add transaction", systemImage: "plus")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(.rect)
+            }
         }
         .sheet(item: $router.addRequest) { AddPlaceholder(request: $0) }
         .environment(router)

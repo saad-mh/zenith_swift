@@ -23,6 +23,12 @@ final class ZenithUITests: XCTestCase {
     }
 
     @MainActor
+    private func closeSheet(_ title: String, in app: XCUIApplication, line: UInt = #line) {
+        app.buttons["Close"].tap()
+        XCTAssertTrue(app.navigationBars[title].waitForNonExistence(timeout: 10), "\(title) still open", line: line)
+    }
+
+    @MainActor
     func testTabSwitching() {
         let app = launch()
         assertTitle("Overview", in: app)
@@ -39,9 +45,30 @@ final class ZenithUITests: XCTestCase {
             app.tabBars.buttons[tab].tap()
             app.buttons["Add transaction"].tap()
             assertTitle("Add transaction", in: app)
-            app.buttons["Close"].tap()
+            closeSheet("Add transaction", in: app)
             assertTitle(tab, in: app)
         }
+    }
+
+    @MainActor
+    func testWholeAccessoryOpensTheSheet() {
+        let app = launch()
+        app.buttons["Add transaction"].coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)).tap()
+        assertTitle("Add transaction", in: app)
+    }
+
+    @MainActor
+    func testDebugSwatchesOpen() {
+        let app = launch()
+        app.tabBars.buttons["Settings"].tap()
+        scrollTo(app.buttons["Swatches"], in: app)
+        app.buttons["Swatches"].tap()
+        assertTitle("Swatches", in: app)
+    }
+
+    @MainActor
+    private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<5 where !element.isHittable { app.swipeUp() }
     }
 
     @MainActor
@@ -51,7 +78,7 @@ final class ZenithUITests: XCTestCase {
         for (button, title) in [("Edit sample", "Edit transaction"), ("Repeat sample", "Repeat transaction")] {
             app.buttons[button].tap()
             assertTitle(title, in: app)
-            app.buttons["Close"].tap()
+            closeSheet(title, in: app)
             assertTitle("Transactions", in: app)
         }
     }
@@ -64,26 +91,37 @@ final class ZenithUITests: XCTestCase {
         back(in: app)
 
         app.buttons["People"].tap()
+        assertTitle("People", in: app)
         app.buttons["Sample person"].tap()
         assertTitle("Person", in: app)
         back(in: app)
+        assertTitle("People", in: app)
         back(in: app)
         assertTitle("Overview", in: app)
 
         app.tabBars.buttons["Insights"].tap()
-        for title in ["Budgets", "Categories"] {
+        for title in ["Budgets", "People", "Categories"] {
             app.buttons[title].tap()
             assertTitle(title, in: app)
             back(in: app)
             assertTitle("Insights", in: app)
         }
 
+        app.buttons["Categories"].tap()
+        app.buttons["Default category"].tap()
+        assertTitle("Default category", in: app)
+        back(in: app)
+        assertTitle("Categories", in: app)
+        back(in: app)
+        assertTitle("Insights", in: app)
+
         app.tabBars.buttons["Settings"].tap()
         let pages = [
-            "Appearance", "Month starts on", "Week starts on", "Default split", "Accounts", "Default category",
+            "Categories", "People", "Budgets", "Appearance", "Month starts on", "Week starts on", "Default split", "Accounts", "Default category",
             "Licences",
         ]
         for title in pages {
+            scrollTo(app.buttons[title], in: app)
             app.buttons[title].tap()
             assertTitle(title, in: app)
             back(in: app)
