@@ -90,6 +90,20 @@ final class DataManagementTests {
         #expect(data.preferences.defaultAccountID == nil)
     }
 
+    @Test func importingAnExportDropsThePreferencesThatNameARow() async throws {
+        let (data, _) = try await seeded()
+        let json = Data(try await export(data).utf8)
+
+        await #expect(throws: BackupError.replaceNotConfirmed) {
+            try await data.restoreExport(json, replaceEverything: false)
+        }
+        #expect(data.preferences.defaultAccountID != nil)
+        try await data.restoreExport(json, replaceEverything: true)
+
+        #expect(data.preferences.defaultAccountID == nil)
+        #expect(try await data.store.transactions().count == 1)
+    }
+
     @Test func deleteAllNeedsTheTypedWordAndClearsDataAndSettings() async throws {
         let (data, _) = try await seeded()
         for word in ["delete", "", "DELETE "] {
