@@ -274,6 +274,34 @@ final class ZenithUITests: XCTestCase {
     }
 
     @MainActor
+    func testSplittingAnExpenseOffersARequest() {
+        let app = launch()
+        app.buttons["Add transaction"].tap()
+        assertTitle("Add transaction", in: app)
+        for key in ["9", "0", "0"] { app.buttons[key].tap() }
+        app.buttons["Split with others"].tap()
+        assertTitle("Split", in: app)
+        let name = app.textFields["New person"]
+        name.tap()
+        name.typeText("Asha\n")
+        let request = app.switches["Share a payment request after saving"]
+        scrollTo(request, in: app)
+        // The switch itself sits at the trailing edge of its row.
+        request.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        keepScreenshot("split", of: app)
+        let save = app.buttons["Save · others owe ₹450"]
+        scrollTo(save, in: app)
+        save.tap()
+        assertTitle("Saved", in: app)
+        XCTAssertTrue(app.buttons["Share request"].exists)
+        keepScreenshot("split-saved", of: app)
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.navigationBars["Saved"].waitForNonExistence(timeout: 10))
+        openFromOverview("Transactions", in: app)
+        XCTAssertTrue(row("900", in: app).waitForExistence(timeout: 10))
+    }
+
+    @MainActor
     func testAddingAtTheLargestTextSize() {
         let app = launch(
             "-empty-data", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]

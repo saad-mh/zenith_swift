@@ -5,6 +5,8 @@ import ZenithCore
 struct AddSheet: View {
     @State private var model: AddModel
     @State private var showingDetails = false
+    @State private var showingSplit = false
+    @State private var confirmingNoSplit = false
     @State private var keyPresses = 0
     @Environment(Router.self) private var router
     @Environment(AppPreferences.self) private var preferences
@@ -57,12 +59,19 @@ struct AddSheet: View {
                 }
             }
             .navigationDestination(isPresented: $showingDetails) {
-                AddDetails(model: model, canSave: canSave, saveLabel: saveLabel, onSave: save)
+                AddDetails(model: model, canSave: canSave, saveLabel: saveLabel, onSave: save, onSaved: finish)
             }
+            .navigationDestination(isPresented: $showingSplit) { SplitScreen(model: model, onSaved: finish) }
         }
         .presentationDetents([.large])
         .sensoryFeedback(.impact(weight: .light), trigger: keyPresses) { _, _ in preferences.hapticsEnabled }
         .reloadsFromStore { await model.load(from: $0, preferences: preferences) }
+        .alert("Save without splitting?", isPresented: $confirmingNoSplit) {
+            Button("Save without splitting", action: write)
+            Button("Keep editing", role: .cancel) {}
+        } message: {
+            Text("You've chosen people to share this with. To save their shares too, use Split with others.")
+        }
         .alert(model.failure ?? "", isPresented: failed) {
             // Nothing to show if the entry never loaded.
             Button("OK", role: .cancel) { if !model.ready { dismiss() } }
@@ -128,6 +137,10 @@ struct AddSheet: View {
             .buttonStyle(.bordered)
             .accessibilityLabel("Details: \(summary)")
             .disabled(!model.ready)
+            if model.canSplit {
+                Button("Split with others", systemImage: "person.2") { showingSplit = true }
+                    .disabled(form.paise == nil)
+            }
         }
     }
 
@@ -149,16 +162,29 @@ struct AddSheet: View {
         return parts.joined(separator: " · ")
     }
 
+    /// A split that has been set up is not dropped without asking.
     private func save() {
+        if model.canSplit && !form.people.isEmpty {
+            confirmingNoSplit = true
+        } else {
+            write()
+        }
+    }
+
+    private func write() {
         guard let store else { return }
         Task {
             guard await model.save(to: store, preferences: preferences) else { return }
-            // The shell gives the haptic: this view is on its way out.
-            router.saves += 1
-            AccessibilityNotification.Announcement("Saved").post()
-            showingDetails = false
-            router.addRequest = nil
+            finish()
         }
+    }
+
+    /// After a write: closes the sheet, unless a request is waiting to be shared.
+    private func finish() {
+        // The shell gives the haptic: this view may be on its way out.
+        router.saves += 1
+        AccessibilityNotification.Announcement("Saved").post()
+        if model.shareMessage == nil { router.addRequest = nil }
     }
 }
 
@@ -184,7 +210,7 @@ private struct AddDetails: View {
     let canSave: Bool
     let saveLabel: String
     let onSave: () -> Void
-    @State private var newPerson = ""
+    let onSaved: () -> Void
     @Environment(AppPreferences.self) private var preferences
     @Environment(\.zenithStore) private var store
     @Environment(\.zenithColors) private var colors
@@ -213,14 +239,17 @@ private struct AddDetails: View {
                 if form.needsPayee {
                     Section("Person") {
                         choice("Person", field(\.payeeId), model.options.payees.map { ($0.id, $0.name) })
-                        HStack {
-                            TextField("New person", text: $newPerson).onSubmit(addPerson)
-                            Button("Add", action: addPerson)
-                                .disabled(newPerson.trimmingCharacters(in: .whitespaces).isEmpty)
+                        NewPersonRow { name in
+                            guard let store else { return false }
+                            return await model.addPayee(name, to: store)
                         }
                     }
                 }
                 accounts
+                if model.canSplit {
+                    NavigationLink("Split with others") { SplitScreen(model: model, onSaved: onSaved) }
+                        .disabled(form.paise == nil)
+                }
                 if let problem = form.problem {
                     Text(problem).zenithStyle(.caption).foregroundStyle(colors.inkMuted)
                 }
@@ -269,9 +298,4 @@ private struct AddDetails: View {
         Binding(get: { model.form[keyPath: path] }, set: { value in model.change { $0[keyPath: path] = value } })
     }
 
-    private func addPerson() {
-        guard let store else { return }
-        let name = newPerson
-        Task { if await model.addPayee(name, to: store) { newPerson = "" } }
-    }
 }

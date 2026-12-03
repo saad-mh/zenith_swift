@@ -64,6 +64,57 @@ struct AddFormTests {
     }
 }
 
+struct SplitFormTests {
+    private let asha = UUID()
+    private let ravi = UUID()
+
+    private func form(_ mode: SplitMode, _ amount: String = "100") -> AddForm {
+        var form = AddForm(date: today)
+        form.amount = amount
+        form.people = [asha, ravi]
+        form.splitMode = mode
+        return form
+    }
+
+    private func shares(_ form: AddForm) -> [UUID: Int64]? { form.shares(decimalSeparator: ".") }
+    private func problem(_ form: AddForm) -> String? { form.splitProblem(decimalSeparator: ".") }
+
+    @Test func equalSharesLeaveOddPaiseWithTheUser() {
+        #expect(shares(form(.equal)) == [asha: 3333, ravi: 3333])
+        #expect(problem(form(.equal)) == nil)
+        #expect(problem(form(.equal, "0.02")) == "Nobody owes anything yet")
+        var alone = form(.equal)
+        alone.people = []
+        #expect(problem(alone) == "Choose who shares this")
+    }
+
+    @Test func customFiguresMustFitAndBeReadable() {
+        var split = form(.custom)
+        split.custom = [asha: "60", ravi: "40"]
+        #expect(shares(split) == [asha: 6000, ravi: 4000] && problem(split) == nil)
+        split.custom[ravi] = "40.01"
+        #expect(problem(split) == "These add up to more than the total")
+        split.custom[ravi] = "4o"
+        #expect(problem(split) == "Check the amounts")
+        split.custom[ravi] = "0"
+        #expect(problem(split) == nil)
+        split.custom[ravi] = ".."
+        #expect(problem(split) == "Check the amounts")
+        split.custom = [asha: "60,5"]
+        #expect(split.shares(decimalSeparator: ",")?[asha] == 6050)
+    }
+
+    @Test func itemsShareTheirAmountAndTheRestIsShared() {
+        var split = form(.byItems)
+        split.items = [DraftItem(amount: "40", includesYou: false, others: [asha])]
+        #expect(shares(split) == [asha: 6000, ravi: 2000] && problem(split) == nil)
+        split.items = [DraftItem(amount: "1.01", includesYou: false, others: [ravi, asha])]
+        #expect(shares(split)?[ravi] == (shares(split)?[asha] ?? 0) + 1)
+        split.items.append(DraftItem(amount: "1", includesYou: false))
+        #expect(problem(split) == "Choose who shares item 2")
+    }
+}
+
 @MainActor
 struct AddModelTests {
     private let preferences: AppPreferences
@@ -269,6 +320,54 @@ struct AddModelTests {
         try await store.archiveAccount(cash.id)
         #expect(await open(.repeating(old.id), in: store).form.accountId == nil)
         #expect(await open(.edit(old.id), in: store).form.accountId == cash.id)
+    }
+
+    @Test func savesASplitWithItsRequest() async throws {
+        let store = try await store()
+        preferences.defaultSplitMode = .custom
+        preferences.upiID = "me@upi"
+        let drafts = Drafts()
+        let model = await open(.new, in: store, drafts: drafts)
+        #expect(model.form.splitMode == .custom)
+        model.change { $0.amount = "10"; $0.accountId = cash.id; $0.text = "Pizza"; $0.sendRequest = true }
+        #expect(await model.addPayee("Asha", to: store) { $0.people.append($1) })
+        let asha = try #require(model.form.people.first)
+        model.change { $0.custom[asha] = "4" }
+        #expect(await model.saveSplit(to: store, preferences: preferences, decimalSeparator: ".", now: today))
+        #expect(drafts.kept == nil)
+        let rows = try await store.transactions()
+        #expect(rows.count == 2)
+        let expense = try #require(rows.first { $0.type == .expense })
+        let due = try #require(rows.first { $0.type == .dueTo })
+        #expect(expense.amount == 1000 && expense.accountId == cash.id && due.amount == 400 && due.payeeId == asha)
+        #expect(due.accountId == nil && due.note == "Pizza" && due.createdAt == expense.createdAt)
+        #expect(model.shareMessage?.contains("Your share of Pizza:\nAsha: ₹4") == true)
+        #expect(model.shareMessage?.contains("upi://pay?pa=me%40upi") == true)
+        #expect(!(await model.saveSplit(to: store, preferences: preferences, decimalSeparator: ".", now: today)))
+    }
+
+    @Test func aRemovedPersonStopsTheSplit() async throws {
+        let store = try await store()
+        let model = await open(.new, in: store)
+        model.change { $0.amount = "10" }
+        #expect(await model.addPayee("Asha", to: store) { $0.people.append($1) })
+        #expect(await model.addPayee("Ravi", to: store) { $0.people.append($1) })
+        try await store.archivePayee(model.form.people[0])
+        #expect(!(await model.saveSplit(to: store, preferences: preferences, decimalSeparator: ".", now: today)))
+        #expect(model.failure == "Someone in this split has been removed" && model.form.people.count == 1)
+        #expect(try await store.transactions().isEmpty)
+    }
+
+    @Test func aDraftSplitSaysWhenSomeoneIsGone() async throws {
+        let store = try await store()
+        let drafts = Drafts()
+        let first = await open(.new, in: store, drafts: drafts)
+        first.change { $0.amount = "9" }
+        #expect(await first.addPayee("Asha", to: store) { $0.people.append($1) })
+        try await store.archivePayee(first.form.people[0])
+        let second = await open(.new, in: store, drafts: drafts)
+        #expect(second.ready && second.form.people.isEmpty)
+        #expect(second.failure == "Someone in your draft split has been removed.")
     }
 
     @Test func aDraftComesBackAsItWas() async throws {

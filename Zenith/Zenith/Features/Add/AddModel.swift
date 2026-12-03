@@ -89,6 +89,29 @@ extension ZenithStore {
         try update(row)
     }
 
+    /// Writes the expense with a due for each person's share. Returns the shares written.
+    func saveSplitEntry(
+        _ form: AddForm, defaults: CategoryDefaults, decimalSeparator: String, now: Date, calendar: Calendar
+    ) throws -> [Owed] {
+        let known = Dictionary(try payees().map { ($0.id, $0.name) }) { first, _ in first }
+        // Dropping someone would quietly change everyone else's share.
+        guard form.people.allSatisfy({ known[$0] != nil }) else {
+            throw AddError.incomplete("Someone in this split has been removed")
+        }
+        let form = form.withKnownIds(accounts: Set(try accounts().map(\.id)), payees: Set(known.keys))
+        if let problem = form.splitProblem(decimalSeparator: decimalSeparator) { throw AddError.incomplete(problem) }
+        guard form.type == .expense, let total = form.paise,
+              let shares = form.shares(decimalSeparator: decimalSeparator)?.filter({ $0.value > 0 })
+        else { throw UseCaseError.sharesDoNotFit }
+        try saveSplit(
+            total: total, shares: shares,
+            transactedAt: entryTime(on: form.date, keeping: now, calendar: calendar), now: now.millis,
+            categoryId: try category(for: form, kept: nil, defaults: defaults), accountId: form.accountId,
+            note: form.text
+        )
+        return form.people.compactMap { id in shares[id].map { Owed(name: known[id] ?? "Someone", amount: $0) } }
+    }
+
     /// The picked category if it still fits the type, else the one the user has set as the default.
     private func category(for form: AddForm, kept: UUID?, defaults: CategoryDefaults) throws -> UUID {
         let all = try categories()
@@ -126,6 +149,8 @@ final class AddModel {
     /// Set while a save runs, and left set once it has gone through.
     private(set) var saving = false
     private var addingPayee = false
+    /// The message to share after a split was saved, when the user asked for one.
+    private(set) var shareMessage: String?
     /// Why the last load or save did not go through.
     var failure: String?
     /// The category the edited entry already has.
@@ -151,17 +176,17 @@ final class AddModel {
 
     var kinds: [AddKind] { isEdit ? AddKind.allCases.filter { $0 != .transfer } : AddKind.allCases }
 
+    /// Only a new expense can be split.
+    var canSplit: Bool { !isEdit && form.kind == .expense }
+
     var categories: [ZenithCore.Category] { options.categories(for: form, kept: keptCategory) }
 
     /// The category the entry will be saved under: the picked one if it fits, else the default.
     func shownCategory(_ preferences: AppPreferences) -> UUID? {
         let offered = categories
         if offered.contains(where: { $0.id == form.categoryId }) { return form.categoryId }
-        let defaults = CategoryDefaults(
-            expense: preferences.defaultExpenseCategory, income: preferences.defaultIncomeCategory
-        )
         return preferredCategory(
-            form.categoryType.flatMap { defaults.preference(for: $0) },
+            form.categoryType.flatMap { Self.categoryDefaults(preferences).preference(for: $0) },
             categories: offered.filter { !$0.isDeleted }, history: options.history
         )
     }
@@ -173,17 +198,24 @@ final class AddModel {
             guard !started else { return }
             switch request {
             case .new:
-                if !hadDraft { form.accountId = preferences.defaultAccountID }
+                if !hadDraft {
+                    form.accountId = preferences.defaultAccountID
+                    form.splitMode = preferences.defaultSplitMode
+                }
                 draftHint = showDraftHint(timesOpened: preferences.addSheetOpens)
                 preferences.countAddSheetOpen()
             case .edit(let id), .repeating(let id):
                 guard let row = try await store.transaction(id), !row.isDeleted else { throw AddError.entryGone }
                 fill(from: row)
+                if !isEdit { form.splitMode = preferences.defaultSplitMode }
             }
             // An edit keeps what the row names; anything new can only use what is still there.
+            let sharing = form.people.count
             if !isEdit { dropUnknownIds() }
             started = true
             ready = true
+            // Everyone else's share changes with one person gone, so say so.
+            if form.people.count < sharing { failure = "Someone in your draft split has been removed." }
         } catch {
             failure = error as? AddError == .entryGone ? Self.words(error) : "Couldn't load. Try again."
         }
@@ -226,8 +258,11 @@ final class AddModel {
         }
     }
 
-    /// Creates a person and picks them.
-    func addPayee(_ name: String, to store: ZenithStore) async -> Bool {
+    /// Creates a person, then lets `pick` put them into the form.
+    func addPayee(
+        _ name: String, to store: ZenithStore,
+        pick: (inout AddForm, UUID) -> Void = { $0.payeeId = $1 }
+    ) async -> Bool {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty, !addingPayee else { return false }
         addingPayee = true
@@ -240,8 +275,53 @@ final class AddModel {
             failure = "Couldn't add \(clean)."
             return false
         }
-        change { $0.payeeId = payee.id }
+        change { pick(&$0, payee.id) }
         return true
+    }
+
+    /// True once the split is written. `shareMessage` is then set if one was asked for.
+    func saveSplit(
+        to store: ZenithStore, preferences: AppPreferences,
+        decimalSeparator: String = Locale.current.decimalSeparator ?? ".", now: Date = .now
+    ) async -> Bool {
+        guard ready, !saving, canSplit, form.splitProblem(decimalSeparator: decimalSeparator) == nil else {
+            return false
+        }
+        saving = true
+        let typed = form
+        do {
+            let owed = try await store.saveSplitEntry(
+                typed, defaults: Self.categoryDefaults(preferences), decimalSeparator: decimalSeparator,
+                now: now, calendar: .zenith
+            )
+            keepDraft(nil)
+            if typed.sendRequest, let total = typed.paise {
+                let note = typed.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                let grouping = preferences.numberFormat
+                shareMessage = paymentRequest(
+                    owed, about: note.isEmpty ? "an expense of \(MoneyFormatter.format(total, grouping: grouping).text)" : note,
+                    upiId: preferences.upiID, payeeName: preferences.profileName, grouping: grouping
+                )
+            }
+            return true
+        } catch {
+            await recover(from: error, store: store)
+            return false
+        }
+    }
+
+    private func recover(from error: Error, store: ZenithStore) async {
+        failure = Self.words(error)
+        // Whatever was chosen may be gone: show the form as it now stands.
+        if let fresh = try? await store.addOptions() {
+            options = fresh
+            dropUnknownIds()
+        }
+        saving = false
+    }
+
+    private static func categoryDefaults(_ preferences: AppPreferences) -> CategoryDefaults {
+        CategoryDefaults(expense: preferences.defaultExpenseCategory, income: preferences.defaultIncomeCategory)
     }
 
     /// True once the entry is written, so the sheet can close.
@@ -251,21 +331,13 @@ final class AddModel {
         do {
             try await store.saveEntry(
                 form, replacing: original?.id,
-                defaults: CategoryDefaults(
-                    expense: preferences.defaultExpenseCategory, income: preferences.defaultIncomeCategory
-                ),
+                defaults: Self.categoryDefaults(preferences),
                 now: now, calendar: .zenith
             )
             keepDraft(nil)
             return true
         } catch {
-            failure = Self.words(error)
-            // Whatever was chosen may be gone: show the form as it now stands.
-            if let fresh = try? await store.addOptions() {
-                options = fresh
-                dropUnknownIds()
-            }
-            saving = false
+            await recover(from: error, store: store)
             return false
         }
     }
