@@ -12,6 +12,7 @@ struct PeopleScreen: View {
     var body: some View {
         List {
             Group {
+                if model.failed && model.rows != nil { StaleNotice() }
                 if let rows = model.rows, !rows.isEmpty { content(rows) }
             }
             .listRowBackground(colors.surfaceRaised)
@@ -76,6 +77,14 @@ struct PeopleScreen: View {
     }
 }
 
+/// A reload failed, so what is on screen may not include the last change.
+struct StaleNotice: View {
+    var body: some View {
+        Label("Couldn't refresh. These figures may be out of date.", systemImage: "exclamationmark.triangle")
+            .zenithStyle(.body)
+    }
+}
+
 private struct PayeeRow: View {
     let row: PayeeSummary
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -90,7 +99,9 @@ private struct PayeeRow: View {
             Avatar(name: row.payee.name).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: ZenithSpacing.space1) {
                 Text(row.payee.name).zenithStyle(.bodyStrong)
-                Text(net == 0 ? "Settled" : open == 1 ? "1 open item" : "\(open) open items").zenithStyle(.caption)
+                // Settlements alone can leave a balance with no due behind it.
+                Text(net == 0 ? "Settled" : open == 0 ? "Open balance" : open == 1 ? "1 open item" : "\(open) open items")
+                    .zenithStyle(.caption)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing) {
@@ -148,7 +159,7 @@ struct PayeeEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { dismiss() }.disabled(saving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save).disabled(blank || saving)
@@ -159,6 +170,7 @@ struct PayeeEditor: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .interactiveDismissDisabled(saving)
     }
 
     private func save() {

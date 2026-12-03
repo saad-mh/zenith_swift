@@ -27,6 +27,7 @@ struct PayeeScreen: View {
     var body: some View {
         List {
             Group {
+                if model.failed && model.detail != nil { StaleNotice() }
                 if let detail = model.detail, !model.gone { content(detail) }
             }
             .listRowBackground(colors.surfaceRaised)
@@ -116,7 +117,7 @@ struct PayeeScreen: View {
 
     private func history(_ entry: LedgerEntry, name: String, note: String?) -> some View {
         let kind = entry.kind(with: name)
-        let title = note.flatMap { $0.isEmpty ? nil : $0 }
+        let title = note.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
         let day = dayLabel(Date(millis: entry.at), today: .now, calendar: .zenith)
         return VStack(alignment: .leading, spacing: ZenithSpacing.space1) {
             ViewThatFits(in: .horizontal) {
@@ -154,7 +155,8 @@ private struct SettlementSheet: View {
     let detail: PayeeDetail
     @State private var theyPaid: Bool
     @State private var amount: String
-    @State private var date = Date.now
+    /// Nil until one is picked: a sheet left open over midnight then saves under the new day.
+    @State private var date: Date?
     @State private var accountId: UUID?
     @State private var note = ""
     @State private var saving = false
@@ -203,7 +205,10 @@ private struct SettlementSheet: View {
                                 ForEach(detail.accounts) { Text($0.name).tag(UUID?.some($0.id)) }
                             }
                         }
-                        DatePicker("Date", selection: $date, in: ...Date.now, displayedComponents: .date)
+                        DatePicker(
+                            "Date", selection: Binding(get: { date ?? .now }, set: { date = $0 }), in: ...Date.now,
+                            displayedComponents: .date
+                        )
                             .environment(\.calendar, .zenith)
                         TextField("Note (optional)", text: $note)
                     }
@@ -220,7 +225,7 @@ private struct SettlementSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { dismiss() }.disabled(saving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save).disabled(paise == nil || saving)
@@ -230,6 +235,7 @@ private struct SettlementSheet: View {
                 Button("OK", role: .cancel) {}
             }
         }
+        .interactiveDismissDisabled(saving)
     }
 
     private func save() {
@@ -237,7 +243,7 @@ private struct SettlementSheet: View {
         saving = true
         Task {
             if await model.settle(
-                theyPaidYou: theyPaid, amount: paise, on: date, accountId: accountId, note: note, in: store
+                theyPaidYou: theyPaid, amount: paise, on: date ?? .now, accountId: accountId, note: note, in: store
             ) {
                 dismiss()
             } else {
