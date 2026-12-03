@@ -4,6 +4,8 @@ import ZenithCore
 
 // Records to and from the ZenithCore values. A raw value this build does not know (written by a newer one)
 // reads as the property's default instead of failing the whole fetch.
+// shortcut: saving such a row writes the default over the unknown value, keep the raw string once sync (#32) lets
+// two builds share a store.
 
 /// What the store needs to look up and upsert a row by its UUID.
 nonisolated protocol StoredRecord: PersistentModel {

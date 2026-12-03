@@ -191,9 +191,26 @@ struct StoreRulesTests {
         #expect(try await store.categories().first { $0.id == coffee.id }?.isDeleted == true)
     }
 
+    @Test func builtInCategoriesStayAndTypesDoNotMix() async throws {
+        let store = try await seededStore()
+        let builtIn = DefaultCategories.uncategorizedExpense
+        let salary = DefaultCategories.all[6].id
+
+        await #expect(throws: StoreError.builtInCategory(builtIn)) { try await store.archiveCategory(builtIn) }
+        await #expect(throws: StoreError.builtInCategory(builtIn)) {
+            try await store.mergeCategory(builtIn, into: food)
+        }
+        await #expect(throws: StoreError.mixedCategoryTypes) { try await store.mergeCategory(food, into: salary) }
+        #expect(try await store.categories() == DefaultCategories.all)
+
+        // Merging into a built-in one is fine.
+        try await store.mergeCategory(food, into: builtIn)
+    }
+
     @Test func budgetsAreScopedToTheirMonthWithTheOverallOneFirst() async throws {
         let store = try await seededStore()
         let hidden = Budget(categoryId: transport, limitAmount: 3, startDate: 1)
+        try await store.save(Budget(categoryId: DefaultCategories.all[4].id, limitAmount: 700, startDate: 1))
         try await store.save(Budget(categoryId: food, limitAmount: 500, startDate: 1))
         try await store.save(Budget(limitAmount: 10_000, startDate: 1))
         try await store.save(Budget(categoryId: food, limitAmount: 2_000, startDate: 2))
@@ -201,7 +218,7 @@ struct StoreRulesTests {
 
         try await store.deactivateBudget(hidden.id)
 
-        #expect(try await store.budgets(startDate: 1).map(\.categoryId) == [nil, food])
+        #expect(try await store.budgets(startDate: 1).map(\.categoryId) == [nil, food, DefaultCategories.all[4].id])
         #expect(try await store.budgets(startDate: 2).map(\.limitAmount) == [2_000])
     }
 

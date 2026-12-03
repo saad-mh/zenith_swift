@@ -79,6 +79,28 @@ struct StoreSpikeTests {
         #expect(try await store.transactions() == [good])
     }
 
+    @Test func aFailedSaveUndoesEditsToStoredRows() async throws {
+        let url = onDisk()
+        let food = DefaultCategories.all[2].id
+        let original = ZenithCore.Transaction(amount: 1, type: .expense, transactedAt: 1, createdAt: 1, categoryId: food)
+        do {
+            let store = ZenithStore(modelContainer: try ZenithContainer.make(url: url))
+            try await store.seedIfNeeded()
+            try await store.save([original])
+            var edited = original
+            edited.amount = 99
+            edited.categoryId = DefaultCategories.all[3].id
+            let bad = ZenithCore.Transaction(amount: 2, type: .expense, transactedAt: 1, createdAt: 1, accountId: UUID())
+
+            await #expect(throws: StoreError.self) { try await store.save([edited, bad]) }
+            #expect(try await store.transactions() == [original])
+            // A later write must not carry the rejected edit with it.
+            try await store.save(Payee(name: "Asha"))
+        }
+        let reopened = ZenithStore(modelContainer: try ZenithContainer.make(url: url))
+        #expect(try await reopened.transactions() == [original])
+    }
+
     @Test func theSchemaObeysCloudKitRules() throws {
         // Opening with a CloudKit database is where Core Data checks the model.
         _ = try ZenithContainer.make(url: onDisk(), cloudKit: .private("iCloud.com.saadm.zenith.spike"))

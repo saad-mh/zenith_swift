@@ -25,10 +25,12 @@ Android writes to files.
 - A budget belongs to one month: `startDate` is the first millisecond of that month.
 - Deleting a payee or account row clears the reference on its transactions.
 - A category row is never deleted (the store has no call for it), only archived or merged into another.
+- Built-in (`isDefault`) categories cannot be archived or merged away, and a merge stays within one `txnType`.
 - Merging moves transactions and budgets. In a month where the target already has an active budget, the source's is
   deactivated.
 - A save naming a category, payee or account that is not stored fails whole.
 - Every write is one `save()`; on error the context is rolled back.
+- A month's budgets read as the overall one, then in category order.
 - Delete-all and import replace every row in one save.
 - Default categories are seeded on first run and after delete-all, with the fixed ids in `DefaultCategories`.
 

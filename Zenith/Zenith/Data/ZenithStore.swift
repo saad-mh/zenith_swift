@@ -6,6 +6,10 @@ nonisolated enum StoreError: Error, Equatable {
     /// A row points at a category, payee or account that is not stored.
     case missingReference(UUID)
     case duplicateID(UUID)
+    /// A built-in category cannot be archived or merged away.
+    case builtInCategory(UUID)
+    /// Income and expense categories do not merge into each other.
+    case mixedCategoryTypes
 }
 
 nonisolated enum ZenithContainer {
@@ -97,7 +101,11 @@ actor ZenithStore {
 
     /// There is no category delete: transactions must always be able to name theirs.
     func archiveCategory(_ id: UUID) throws {
-        try write { try find(CategoryRecord.self, id)?.archived = true }
+        try write {
+            guard let record = try find(CategoryRecord.self, id) else { return }
+            guard !record.isDefault else { throw StoreError.builtInCategory(id) }
+            record.archived = true
+        }
     }
 
     /// Moves everything from one category into another and archives the source.
@@ -106,6 +114,8 @@ actor ZenithStore {
         try write {
             guard let from = try find(CategoryRecord.self, source) else { throw StoreError.missingReference(source) }
             guard let into = try find(CategoryRecord.self, target) else { throw StoreError.missingReference(target) }
+            guard !from.isDefault else { throw StoreError.builtInCategory(source) }
+            guard from.txnTypeRaw == into.txnTypeRaw else { throw StoreError.mixedCategoryTypes }
             for record in from.transactions ?? [] { record.category = into }
             // A month keeps one budget per category, so the source's gives way where the target has one.
             let taken = Set((into.budgets ?? []).filter(\.isActive).map(\.startDate))
@@ -121,8 +131,7 @@ actor ZenithStore {
 
     /// Not archived, by name.
     func payees() throws -> [Payee] {
-        try fetch(#Predicate<PayeeRecord> { !$0.archived }).map(\.value)
-            .sorted { ($0.name.lowercased(), $0.id.uuidString) < ($1.name.lowercased(), $1.id.uuidString) }
+        sorted(try fetch(#Predicate<PayeeRecord> { !$0.archived }).map(\.value))
     }
 
     func save(_ payee: Payee) throws {
@@ -137,8 +146,7 @@ actor ZenithStore {
 
     /// Not archived, in the user's order.
     func accounts() throws -> [Account] {
-        try fetch(#Predicate<AccountRecord> { !$0.archived }).map(\.value)
-            .sorted { ($0.sortOrder, $0.name, $0.id.uuidString) < ($1.sortOrder, $1.name, $1.id.uuidString) }
+        sorted(try fetch(#Predicate<AccountRecord> { !$0.archived }).map(\.value))
     }
 
     func save(_ account: Account) throws {
@@ -151,10 +159,9 @@ actor ZenithStore {
 
     // MARK: Budgets
 
-    /// The active budgets of the month starting at `startDate`, the overall one first.
+    /// The active budgets of the month starting at `startDate`: the overall one, then in category order.
     func budgets(startDate: Int64) throws -> [Budget] {
-        try fetch(#Predicate<BudgetRecord> { $0.isActive && $0.startDate == startDate }).map(\.value)
-            .sorted { ($0.categoryId?.uuidString ?? "", $0.id.uuidString) < ($1.categoryId?.uuidString ?? "", $1.id.uuidString) }
+        sorted(try fetch(#Predicate<BudgetRecord> { $0.isActive && $0.startDate == startDate }))
     }
 
     func save(_ budget: Budget) throws {
@@ -174,10 +181,10 @@ actor ZenithStore {
     func snapshot() throws -> Snapshot {
         Snapshot(
             transactions: newestFirst(try fetch(TransactionRecord.self).map(\.value)),
-            payees: try fetch(PayeeRecord.self).map(\.value),
+            payees: sorted(try fetch(PayeeRecord.self).map(\.value)),
             categories: try categories(),
-            accounts: try fetch(AccountRecord.self).map(\.value),
-            budgets: try fetch(BudgetRecord.self).map(\.value)
+            accounts: sorted(try fetch(AccountRecord.self).map(\.value)),
+            budgets: sorted(try fetch(BudgetRecord.self))
         )
     }
 
@@ -230,7 +237,12 @@ actor ZenithStore {
             context.insert(record)
             record.apply(category)
         }
-        try context.save()
+        do {
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
     }
 
     // MARK: Plumbing
@@ -263,6 +275,22 @@ actor ZenithStore {
         transactions.sorted {
             ($0.transactedAt, $0.createdAt, $0.id.uuidString) > ($1.transactedAt, $1.createdAt, $1.id.uuidString)
         }
+    }
+
+    private func sorted(_ payees: [Payee]) -> [Payee] {
+        payees.sorted { ($0.name.lowercased(), $0.id.uuidString) < ($1.name.lowercased(), $1.id.uuidString) }
+    }
+
+    private func sorted(_ accounts: [Account]) -> [Account] {
+        accounts.sorted { ($0.sortOrder, $0.name, $0.id.uuidString) < ($1.sortOrder, $1.name, $1.id.uuidString) }
+    }
+
+    // By month, then the overall budget (it has no category) before the categories in their order.
+    private func sorted(_ budgets: [BudgetRecord]) -> [Budget] {
+        func key(_ record: BudgetRecord) -> (Int64, Int, String) {
+            (record.startDate ?? 0, record.category?.sortOrder ?? Int.min, record.uuid.uuidString)
+        }
+        return budgets.sorted { key($0) < key($1) }.map(\.value)
     }
 
     private func find<R: StoredRecord>(_: R.Type, _ id: UUID) throws -> R? {
