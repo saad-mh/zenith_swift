@@ -9,7 +9,7 @@ public struct BudgetLine: Hashable, Sendable {
     public var categoryId: UUID?
     public var limit: Int64
     public var spent: Int64
-    public var status: BudgetStatus
+    public var status: BudgetStatus { BudgetRules.status(spent: spent, limit: limit) }
 
     public var left: Int64 { limit - spent }
 
@@ -17,7 +17,6 @@ public struct BudgetLine: Hashable, Sendable {
         self.categoryId = categoryId
         self.limit = limit
         self.spent = spent
-        status = BudgetRules.status(spent: spent, limit: limit)
     }
 }
 
@@ -138,7 +137,7 @@ extension MonthPeriod {
         func noon(_ date: Date) -> Date {
             calendar.date(bySettingHour: 12, minute: 0, second: 0, of: date)!
         }
-        return calendar.dateComponents([.day], from: noon(startDate), to: noon(date)).day!
+        return calendar.dateComponents([.day], from: noon(rebased(to: calendar).startDate), to: noon(date)).day!
     }
 }
 

@@ -106,6 +106,7 @@ public enum SpendAnalytics {
     public static func trend(
         _ transactions: [Transaction], ending: MonthPeriod, today: Date, calendar: Calendar
     ) -> MonthTrend {
+        let ending = ending.rebased(to: calendar)
         var periods = [ending]
         while periods.count < 6 { periods.insert(periods[0].previous(calendar: calendar), at: 0) }
         let months = periods.map {
@@ -129,6 +130,7 @@ public enum SpendAnalytics {
             let week: Date
             let category: UUID?
         }
+        let period = period.rebased(to: calendar)
         // `Calendar` numbers weekdays from 1 for Sunday.
         let first = weekStart == .sunday ? 1 : 2
         let spending = transactions.live(in: period).filter { $0.type == .expense }
@@ -143,6 +145,7 @@ public enum SpendAnalytics {
     }
 
     private static func runningTotals(_ transactions: [Transaction], _ period: MonthPeriod, _ calendar: Calendar) -> [Int64] {
+        let period = period.rebased(to: calendar)
         var daily = [Int64](repeating: 0, count: period.days)
         for txn in transactions.live(in: period) where txn.type == .expense {
             daily[period.dayIndex(of: Date(millis: txn.transactedAt), calendar: calendar)] += txn.amount

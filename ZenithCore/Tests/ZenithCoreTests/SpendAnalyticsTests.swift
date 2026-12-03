@@ -84,6 +84,24 @@ struct SpendAnalyticsTests {
         #expect(SpendAnalytics.trend(spent, ending: february2026, today: day(2026, 4, 1), calendar: kolkata).projection == 500)
     }
 
+    // The period was built in Kolkata; the device has since moved.
+    @Test(arguments: ["Pacific/Auckland", "America/New_York"])
+    func aPeriodKeptAcrossAZoneChangeIsReadInTheNewZone(zone: String) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: zone)!
+        let items = [february2026.startMillis, february2026.endMillis - 1].map {
+            ZenithCore.Transaction(amount: 1, type: .expense, transactedAt: $0, createdAt: $0)
+        }
+        let spend = SpendAnalytics.cumulativeSpend(
+            items, period: february2026, previous: january, calendar: calendar
+        )
+        #expect(spend.thisMonth.count == 28)
+        let trend = SpendAnalytics.trend(items, ending: february2026, today: day(2026, 2, 14), calendar: calendar)
+        // Months neither overlap nor leave a gap, so each row counts once.
+        #expect(trend.months.reduce(0) { $0 + $1.expense } <= 2)
+        #expect(zip(trend.months, trend.months.dropFirst()).allSatisfy { $0.period.endMillis == $1.period.startMillis })
+    }
+
     @Test func weeksStartOnTheChosenDayAndClipToThePeriod() {
         // 1 February 2026 is a Sunday.
         let items = [txn(.expense, 100, 2026, 2, 1), txn(.expense, 200, 2026, 2, 2), txn(.expense, 400, 2026, 2, 9)]
