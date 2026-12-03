@@ -2,7 +2,7 @@ import SwiftUI
 import Testing
 @testable import Zenith
 
-/// Port of the Android `ContrastTest` and `ZenithColorsTest`. The status chip pairs arrive with `StatusTag` (#6).
+/// Port of the Android `ContrastTest` and `ZenithColorsTest`.
 @MainActor
 struct ZenithColorsTests {
     private static let palettes: [(String, ZenithColors)] = [
@@ -31,6 +31,10 @@ struct ZenithColorsTests {
             pairs += c.avatarTints.enumerated().map { ("tint \($0.offset + 1)", $0.element.fg, $0.element.bg) }
             pairs.append(("button text", c.onStrong, c.primaryStrong))
             pairs.append(("selected tab", c.link, c.avatarTints[0].bg))
+            pairs += StatusTone.allCases.map { tone in
+                let chip = tone.chipColors(c)
+                return ("chip \(tone)", chip.text, chip.fill)
+            }
             failures += pairs.filter { ratio($0.1, $0.2) < 4.5 }.map { "\(name): \($0.0) \(ratio($0.1, $0.2))" }
         }
         #expect(failures == [])
