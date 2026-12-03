@@ -316,6 +316,45 @@ final class ZenithUITests: XCTestCase {
     }
 
     @MainActor
+    func testSettlingWithAPerson() {
+        let app = launch("-sample-data")
+        openFromOverview("People", in: app)
+        let asha = row("Asha", in: app)
+        XCTAssertTrue(asha.waitForExistence(timeout: 10))
+        keepScreenshot("people", of: app)
+        asha.tap()
+        assertTitle("Asha", in: app)
+        keepScreenshot("payee", of: app)
+        app.buttons["Share a statement"].tap()
+        assertTitle("Statement", in: app)
+        keepScreenshot("payee-statement", of: app)
+        closeSheet("Statement", in: app)
+        app.buttons["Record settlement"].tap()
+        assertTitle("Record settlement", in: app)
+        keepScreenshot("payee-settle", of: app)
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.navigationBars["Record settlement"].waitForNonExistence(timeout: 10))
+        let remove = app.buttons["Remove Asha"]
+        scrollTo(remove, in: app)
+        XCTAssertTrue(remove.exists)
+        keepScreenshot("payee-settled", of: app)
+    }
+
+    @MainActor
+    func testAddingAPerson() {
+        let app = launch()
+        openFromOverview("People", in: app)
+        XCTAssertTrue(app.buttons["Add a person"].waitForExistence(timeout: 10))
+        app.buttons["Add a person"].tap()
+        let name = app.textFields["Name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Ravi")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(row("Ravi", in: app).waitForExistence(timeout: 10))
+    }
+
+    @MainActor
     func testComponentGalleryOpens() {
         let app = launch()
         app.tabBars.buttons["Settings"].tap()
@@ -332,10 +371,6 @@ final class ZenithUITests: XCTestCase {
         back(in: app)
 
         openFromOverview("People", in: app)
-        assertTitle("People", in: app)
-        app.buttons["Sample person"].tap()
-        assertTitle("Person", in: app)
-        back(in: app)
         assertTitle("People", in: app)
         back(in: app)
         assertTitle("Overview", in: app)

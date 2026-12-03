@@ -2,9 +2,6 @@ import SwiftUI
 
 // Stand-ins until the M2 screens land. Each links where the real screen will.
 
-/// Stands for a real person until the People screen lists them.
-private let samplePayee = UUID()
-
 struct RouteDestination: View {
     let route: Route
 
@@ -15,11 +12,9 @@ struct RouteDestination: View {
         case .transactions:
             TxnListScreen()
         case .people:
-            PlaceholderList(title: "People") {
-                NavigationLink("Sample person", value: Route.payeeDetails(samplePayee))
-            }
-        case .payeeDetails:
-            PlaceholderList(title: "Person") {}
+            PeopleScreen()
+        case .payeeDetails(let id):
+            PayeeScreen(id: id)
         case .categories:
             PlaceholderList(title: "Categories") {
                 NavigationLink("Default category", value: Route.settings(.defaultCategory))
