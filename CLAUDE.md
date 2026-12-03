@@ -24,6 +24,6 @@ CI (`.github/workflows/ci.yml`) runs both on every PR and every push to `main`.
 
 - Swift 6 language mode. Minimum iOS 26.0 for every target.
 - New tests use Swift Testing; UI tests stay on XCTest.
-- No third-party runtime dependencies.
+- No third-party runtime dependencies (sole exception: the GRDB fallback in `docs/decisions.md`).
 - The app is fully offline: no networking code, no network or iCloud entitlement, no analytics SDK.
 - The Android unit tests in `zenith_kotlin` are the spec for the Swift ones.

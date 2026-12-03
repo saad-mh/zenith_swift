@@ -31,7 +31,8 @@ switch rather than a rewrite. Until then, data never leaves the device.
 Why, and the rest of the locked choices: [docs/decisions.md](docs/decisions.md).
 
 Swift 6, SwiftUI, SwiftData, Swift Charts, CryptoKit, Swift Testing. iOS 26 minimum, for the native floating
-tab bar and glass controls. No third-party runtime dependencies.
+tab bar and glass controls. No third-party runtime dependencies
+(GRDB only if the SwiftData spike fails).
 
 ## Layout
 
