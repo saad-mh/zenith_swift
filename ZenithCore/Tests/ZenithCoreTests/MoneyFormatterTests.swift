@@ -62,3 +62,12 @@ struct MoneyFormatterTests {
         #expect(MoneyFormatter.plain(-5) == "-0.05")
     }
 }
+
+struct DecimalCommaTests {
+    @Test func aCommaFromTheDecimalKeyIsNotGrouping() {
+        #expect(MoneyFormatter.parse("12,50", decimalSeparator: ",") == 1_250)
+        #expect(MoneyFormatter.parse("12.50", decimalSeparator: ",") == 1_250)
+        #expect(MoneyFormatter.parse("1.250,50", decimalSeparator: ",") == nil)
+        #expect(MoneyFormatter.parse("1,250", decimalSeparator: ".") == 125_000)
+    }
+}

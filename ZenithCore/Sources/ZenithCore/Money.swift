@@ -1,3 +1,5 @@
+import Foundation
+
 /// An amount split so the UI can mute the cents. `sign` is "", "+" or U+2212.
 public struct FormattedMoney: Equatable, Sendable {
     public let sign: String
@@ -34,6 +36,11 @@ public enum MoneyFormatter {
     }
 
     /// Typed rupees to paise, ignoring grouping commas. Nil unless it is above zero with at most two decimals.
+    /// `decimalSeparator` is what the keyboard's decimal key types. Where that is a comma, it is not grouping.
+    public static func parse(_ input: String, decimalSeparator: String) -> Int64? {
+        parse(decimalSeparator == "," ? input.replacingOccurrences(of: ",", with: ".") : input)
+    }
+
     public static func parse(_ input: String) -> Int64? {
         let text = input.trimmingPrefix(while: \.isWhitespace).reversed()
             .trimmingPrefix(while: \.isWhitespace).reversed()

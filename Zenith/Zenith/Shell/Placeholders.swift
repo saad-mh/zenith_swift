@@ -13,7 +13,7 @@ struct RouteDestination: View {
     var body: some View {
         switch route {
         case .budgets:
-            PlaceholderList(title: "Budgets") {}
+            BudgetsScreen()
         case .transactions:
             PlaceholderList(title: "Transactions") {
                 Button("Edit sample") { router.addRequest = .edit(sampleTransaction) }
