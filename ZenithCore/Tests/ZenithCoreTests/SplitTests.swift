@@ -12,6 +12,19 @@ struct SplitTests {
         #expect(owed == [dev: 333, kabir: 333])
     }
 
+    @Test func aPersonListedTwiceCountsOnce() {
+        #expect(Split.equal(900, others: [dev, dev]) == [dev: 450])
+    }
+
+    @Test func requestFollowsTheGroupingAndTrimsTheIdUsedAsName() {
+        let message = paymentRequest(
+            [Owed(name: "Dev", amount: 10_707_000)], about: "Rent", upiId: " a@upi\n", payeeName: "",
+            grouping: .international
+        )
+        #expect(message.contains("Dev: ₹107,070\n"))
+        #expect(message.contains("pa=a%40upi&pn=a%40upi&"))
+    }
+
     @Test func customCannotExceedTheTotal() {
         #expect(Split.custom(1000, amounts: [dev: 700]) == [dev: 700])
         #expect(Split.custom(1000, amounts: [dev: 700, kabir: 301]) == nil)

@@ -52,7 +52,7 @@ public enum TxnItems {
 
     /// Folds a split (one expense and its dues, written together and so sharing both timestamps) into
     /// one item. Input order is kept.
-    public static func of(_ transactions: [Transaction], names: TxnNames) -> [TxnItem] {
+    public static func of(_ transactions: [Transaction], names: TxnNames, grouping: NumberFormat = .indian) -> [TxnItem] {
         let groups = Dictionary(grouping: transactions.filter { $0.type == .expense || $0.type == .dueTo }) {
             Moment(createdAt: $0.createdAt, transactedAt: $0.transactedAt)
         }
@@ -65,16 +65,18 @@ public enum TxnItems {
         let folded = Set(sharesByExpense.values.joined().map(\.id))
         return transactions
             .filter { !folded.contains($0.id) }
-            .map { item($0, shares: sharesByExpense[$0.id] ?? [], names: names) }
+            .map { item($0, shares: sharesByExpense[$0.id] ?? [], names: names, grouping: grouping) }
     }
 
-    private static func item(_ txn: Transaction, shares: [Transaction], names: TxnNames) -> TxnItem {
+    private static func item(
+        _ txn: Transaction, shares: [Transaction], names: TxnNames, grouping: NumberFormat
+    ) -> TxnItem {
         let payee = txn.payeeId.flatMap { names.payees[$0] }
         let category = txn.categoryId.flatMap { names.categories[$0] } ?? "Uncategorized"
         let account = txn.accountId.flatMap { names.accounts[$0] }
         let note = txn.note.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
         func name(of id: UUID?) -> String { id.flatMap { names.payees[$0] } ?? "Someone" }
-        func money(_ paise: Int64) -> String { MoneyFormatter.format(paise).text }
+        func money(_ paise: Int64) -> String { MoneyFormatter.format(paise, grouping: grouping).text }
         var people: [String] = []
         for person in shares.compactMap({ $0.payeeId.flatMap { names.payees[$0] } }) + [payee].compactMap({ $0 })
         where !people.contains(person) {
@@ -133,8 +135,9 @@ public enum TxnItems {
     }
 }
 
-/// "Today", "Yesterday", "19 Oct", with the year only once it differs.
+/// "Today", "Yesterday", "19 Oct", with the year only once it differs. Only `calendar`'s time zone is used.
 public func dayLabel(_ date: Date, today: Date, calendar: Calendar) -> String {
+    let calendar = gregorian(calendar.timeZone)
     if calendar.isDate(date, inSameDayAs: today) { return "Today" }
     if let yesterday = calendar.date(byAdding: .day, value: -1, to: today),
        calendar.isDate(date, inSameDayAs: yesterday) {
@@ -146,10 +149,18 @@ public func dayLabel(_ date: Date, today: Date, calendar: Calendar) -> String {
 
 /// English month names whatever the device language, like the rest of the app's text.
 func formatDate(_ date: Date, _ format: String, calendar: Calendar) -> String {
+    let calendar = gregorian(calendar.timeZone)
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.calendar = calendar
     formatter.timeZone = calendar.timeZone
     formatter.dateFormat = format
     return formatter.string(from: date)
+}
+
+/// Dates are written in the Gregorian calendar even where the device uses another, such as the Buddhist one.
+private func gregorian(_ timeZone: TimeZone) -> Calendar {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = timeZone
+    return calendar
 }

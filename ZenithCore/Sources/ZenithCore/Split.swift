@@ -9,7 +9,7 @@ public enum Participant: Hashable, Sendable {
 /// One line of a bill and who shares it, in the order they were picked.
 public struct SplitItem: Hashable, Sendable {
     public var amount: Int64
-    public var participants: [Participant]
+    public let participants: [Participant]
 
     public init(amount: Int64, participants: [Participant]) {
         self.amount = amount
@@ -22,8 +22,9 @@ public struct SplitItem: Hashable, Sendable {
 /// exactly and odd paise stay with the user. Nil means the figures don't fit the total.
 public enum Split {
     public static func equal(_ total: Int64, others: [UUID]) -> [UUID: Int64] {
-        let each = total / Int64(others.count + 1)
-        return Dictionary(others.map { ($0, each) }, uniquingKeysWith: { first, _ in first })
+        let people = Set(others)
+        let each = total / Int64(people.count + 1)
+        return Dictionary(uniqueKeysWithValues: people.map { ($0, each) })
     }
 
     public static func custom(_ total: Int64, amounts: [UUID: Int64]) -> [UUID: Int64]? {
@@ -71,8 +72,11 @@ public struct Owed: Hashable, Sendable {
 
 /// A message asking for money back, to hand to the share sheet. With a UPI ID it carries a `upi://`
 /// link; the amount is filled in only when everyone owes the same. Nothing is paid inside the app.
-public func paymentRequest(_ owed: [Owed], about: String, upiId: String, payeeName: String) -> String {
-    let lines = owed.map { "\($0.name): \(MoneyFormatter.format($0.amount).text)" }.joined(separator: "\n")
+public func paymentRequest(
+    _ owed: [Owed], about: String, upiId: String, payeeName: String, grouping: NumberFormat = .indian
+) -> String {
+    let lines = owed.map { "\($0.name): \(MoneyFormatter.format($0.amount, grouping: grouping).text)" }
+        .joined(separator: "\n")
     let message = "Your share of \(about):\n\(lines)"
     let id = upiId.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !id.isEmpty else { return message }
@@ -81,6 +85,6 @@ public func paymentRequest(_ owed: [Owed], about: String, upiId: String, payeeNa
     func encode(_ value: String) -> String { value.addingPercentEncoding(withAllowedCharacters: plain) ?? "" }
     let amounts = Set(owed.map(\.amount))
     let amount = amounts.count == 1 ? "&am=\(MoneyFormatter.plain(amounts.first!))" : ""
-    let name = payeeName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? upiId : payeeName
+    let name = payeeName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? id : payeeName
     return "\(message)\nPay: upi://pay?pa=\(encode(id))&pn=\(encode(name))\(amount)&cu=INR&tn=\(encode(about))"
 }

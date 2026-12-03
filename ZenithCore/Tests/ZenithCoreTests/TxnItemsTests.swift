@@ -55,6 +55,14 @@ struct TxnItemsTests {
         #expect(item.signedAmount == signed)
     }
 
+    @Test func detailFollowsTheGrouping() {
+        let items = TxnItems.of(
+            [txn(.expense, 20_000_000, created: 1), txn(.dueTo, 10_707_000, payee: dev, created: 1)],
+            names: names, grouping: .international
+        )
+        #expect(items[0].detail == "your share ₹92,930 · Dev owes ₹107,070")
+    }
+
     @Test func dayLabels() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Kolkata")!
@@ -66,6 +74,9 @@ struct TxnItemsTests {
         #expect(dayLabel(date(2026, 10, 19), today: today, calendar: calendar) == "Yesterday")
         #expect(dayLabel(date(2026, 10, 3), today: today, calendar: calendar) == "3 Oct")
         #expect(dayLabel(date(2025, 10, 3), today: today, calendar: calendar) == "3 Oct 2025")
+        var buddhist = Calendar(identifier: .buddhist)
+        buddhist.timeZone = calendar.timeZone
+        #expect(dayLabel(date(2025, 10, 3), today: today, calendar: buddhist) == "3 Oct 2025")
     }
 
     @Test func preferredCategoryFollowsThePreferenceWhileItApplies() {
