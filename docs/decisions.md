@@ -48,3 +48,12 @@ Locked on 2026-12-03 ([#2](https://github.com/saad-mh/zenith_swift/issues/2)).
 - Rows take plain values, not domain types: `TxnItem` (#8) and `BudgetLine` (#9) do not exist yet. The M2 screens map
   to them.
 - Avatar and category tints use Java's `String.hashCode`, so a name keeps the colour it has on Android.
+
+## Persistence ([#11](https://github.com/saad-mh/zenith_swift/issues/11))
+
+- The spike passed on 2026-12-03, so persistence is SwiftData and GRDB is not used. Shown by `StoreSpikeTests`: UUID
+  identity across reopening, wipe-and-load in one save (the old data survives a failed one), all-or-nothing multi-row
+  saves, and a container that opens the schema with a CloudKit database.
+- The failures tested are ones the store throws before saving. A `save()` that fails midway relies on SQLite's
+  transaction and is not provoked by a test.
+- Schema and rules: `docs/DATABASE_REFERENCE.md`.
