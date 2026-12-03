@@ -57,3 +57,10 @@ Locked on 2026-12-03 ([#2](https://github.com/saad-mh/zenith_swift/issues/2)).
 - The failures tested are ones the store throws before saving. A `save()` that fails midway relies on SQLite's
   transaction and is not provoked by a test.
 - Schema and rules: `docs/DATABASE_REFERENCE.md`.
+
+## Repositories ([#12](https://github.com/saad-mh/zenith_swift/issues/12))
+
+- The protocols and use cases are in `ZenithCore`; `ZenithStore` conforms to all of them.
+- Observation is one `AsyncStream` from `ZenithStore.changes()` that fires on every write: a view model reloads on
+  each. No per-query streams.
+- Make the app's store with `ZenithStore.open`, which keeps its work off the main thread.

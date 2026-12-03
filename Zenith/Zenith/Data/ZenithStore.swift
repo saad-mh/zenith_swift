@@ -29,7 +29,30 @@ nonisolated enum ZenithContainer {
 
 /// The only way to the stored rows. Reads return ZenithCore values; every write is one save, or nothing.
 @ModelActor
-actor ZenithStore {
+actor ZenithStore: TransactionRepository, CategoryRepository, PayeeRepository, AccountRepository, BudgetRepository,
+    ChangeSource {
+    private var watchers: [UUID: AsyncStream<Void>.Continuation] = [:]
+
+    /// Made away from the main actor, because a model actor works on the thread that created its context.
+    @concurrent static func open(_ container: ModelContainer) async -> ZenithStore {
+        ZenithStore(modelContainer: container)
+    }
+
+    func changes() -> AsyncStream<Void> {
+        let id = UUID()
+        let (stream, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        watchers[id] = continuation
+        continuation.onTermination = { [weak self] _ in
+            Task { await self?.stopWatching(id) }
+        }
+        continuation.yield()
+        return stream
+    }
+
+    private func stopWatching(_ id: UUID) {
+        watchers[id] = nil
+    }
+
     // MARK: Transactions
 
     /// Not deleted, newest first.
@@ -40,6 +63,10 @@ actor ZenithStore {
     /// Not deleted, from `start` up to but not including `end`.
     func transactions(from start: Int64, to end: Int64) throws -> [ZenithCore.Transaction] {
         try transactions(matching: #Predicate { !$0.archived && $0.transactedAt >= start && $0.transactedAt < end })
+    }
+
+    func transaction(_ id: UUID) throws -> ZenithCore.Transaction? {
+        try find(TransactionRecord.self, id)?.value
     }
 
     /// A payee's dues and settlements.
@@ -164,10 +191,12 @@ actor ZenithStore {
         sorted(try fetch(#Predicate<BudgetRecord> { $0.isActive && $0.startDate == startDate }))
     }
 
-    func save(_ budget: Budget) throws {
+    func save(_ budgets: [Budget]) throws {
         try write {
-            let category = try reference(CategoryRecord.self, budget.categoryId)
-            try upsert(BudgetRecord.self, budget.id).apply(budget, category: category)
+            for budget in budgets {
+                let category = try reference(CategoryRecord.self, budget.categoryId)
+                try upsert(BudgetRecord.self, budget.id).apply(budget, category: category)
+            }
         }
     }
 
@@ -252,6 +281,7 @@ actor ZenithStore {
         do {
             let result = try body()
             try modelContext.save()
+            for watcher in watchers.values { watcher.yield() }
             return result
         } catch {
             modelContext.rollback()

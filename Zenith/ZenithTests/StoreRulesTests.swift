@@ -179,9 +179,9 @@ struct StoreRulesTests {
         try await store.save(coffee)
         try await store.save(cafes)
         try await store.save([txn(100, category: coffee.id)])
-        try await store.save(Budget(categoryId: coffee.id, limitAmount: 10, startDate: 1))
-        try await store.save(Budget(categoryId: cafes.id, limitAmount: 20, startDate: 1))
-        try await store.save(Budget(categoryId: coffee.id, limitAmount: 30, startDate: 2))
+        try await store.save([Budget(categoryId: coffee.id, limitAmount: 10, startDate: 1)])
+        try await store.save([Budget(categoryId: cafes.id, limitAmount: 20, startDate: 1)])
+        try await store.save([Budget(categoryId: coffee.id, limitAmount: 30, startDate: 2)])
 
         try await store.mergeCategory(coffee.id, into: cafes.id)
 
@@ -210,11 +210,11 @@ struct StoreRulesTests {
     @Test func budgetsAreScopedToTheirMonthWithTheOverallOneFirst() async throws {
         let store = try await seededStore()
         let hidden = Budget(categoryId: transport, limitAmount: 3, startDate: 1)
-        try await store.save(Budget(categoryId: DefaultCategories.all[4].id, limitAmount: 700, startDate: 1))
-        try await store.save(Budget(categoryId: food, limitAmount: 500, startDate: 1))
-        try await store.save(Budget(limitAmount: 10_000, startDate: 1))
-        try await store.save(Budget(categoryId: food, limitAmount: 2_000, startDate: 2))
-        try await store.save(hidden)
+        try await store.save([Budget(categoryId: DefaultCategories.all[4].id, limitAmount: 700, startDate: 1)])
+        try await store.save([Budget(categoryId: food, limitAmount: 500, startDate: 1)])
+        try await store.save([Budget(limitAmount: 10_000, startDate: 1)])
+        try await store.save([Budget(categoryId: food, limitAmount: 2_000, startDate: 2)])
+        try await store.save([hidden])
 
         try await store.deactivateBudget(hidden.id)
 
