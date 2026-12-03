@@ -35,15 +35,6 @@ struct RouteDestination: View {
     }
 }
 
-struct OverviewPlaceholder: View {
-    var body: some View {
-        PlaceholderList(title: "Overview") {
-            NavigationLink("Transactions", value: Route.transactions)
-            NavigationLink("People", value: Route.people)
-        }
-    }
-}
-
 struct InsightsPlaceholder: View {
     var body: some View {
         PlaceholderList(title: "Insights") {

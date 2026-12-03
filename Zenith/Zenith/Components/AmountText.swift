@@ -13,9 +13,10 @@ struct AmountText: View {
     var tone = AmountTone.neutral
     var style = ZenithTextStyle.numeric
     @Environment(\.zenithColors) private var colors
+    @Environment(\.numberGrouping) private var grouping
 
     var body: some View {
-        let money = MoneyFormatter.format(paise, signed: signed)
+        let money = MoneyFormatter.format(paise, signed: signed, grouping: grouping)
         let cents = Text(money.cents.map { ".\($0)" } ?? "").foregroundStyle(colors.inkMuted)
         Text("\(Text(verbatim: "\(money.sign)₹\(money.whole)"))\(cents)")
             .foregroundStyle(color)

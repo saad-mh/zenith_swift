@@ -52,5 +52,6 @@ enum AddRequest: Hashable, Identifiable {
 /// Lets any screen open the Add sheet, which the shell presents.
 @Observable
 final class Router {
+    var tab = AppTab.overview
     var addRequest: AddRequest?
 }
