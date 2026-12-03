@@ -255,12 +255,13 @@ actor ZenithStore: TransactionRepository, CategoryRepository, PayeeRepository, A
 
     /// First run. Does nothing once any category exists.
     func seedIfNeeded() throws {
-        try Self.seedIfNeeded(modelContext)
+        if try Self.seedIfNeeded(modelContext) { announce() }
     }
 
-    /// Also for launch, which seeds before the first screen reads.
-    static func seedIfNeeded(_ context: ModelContext) throws {
-        guard try context.fetchCount(FetchDescriptor<CategoryRecord>()) == 0 else { return }
+    /// Also for launch, which seeds before the first screen reads. True if it added them.
+    @discardableResult
+    static func seedIfNeeded(_ context: ModelContext) throws -> Bool {
+        guard try context.fetchCount(FetchDescriptor<CategoryRecord>()) == 0 else { return false }
         for category in DefaultCategories.all {
             let record = CategoryRecord()
             context.insert(record)
@@ -272,16 +273,21 @@ actor ZenithStore: TransactionRepository, CategoryRepository, PayeeRepository, A
             context.rollback()
             throw error
         }
+        return true
     }
 
     // MARK: Plumbing
+
+    private func announce() {
+        for watcher in watchers.values { watcher.yield() }
+    }
 
     private func write<T>(_ body: () throws -> T) throws -> T {
         modelContext.autosaveEnabled = false
         do {
             let result = try body()
             try modelContext.save()
-            for watcher in watchers.values { watcher.yield() }
+            announce()
             return result
         } catch {
             modelContext.rollback()

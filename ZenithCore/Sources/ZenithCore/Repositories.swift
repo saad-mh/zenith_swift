@@ -1,58 +1,59 @@
 import Foundation
 
-// What the app's store does. Reads give values; each write is all or nothing.
+// What the app's store does. Reads give values; each write is all or nothing. The requirements are synchronous on
+// an actor, so a use case that reads, checks and writes cannot be interleaved with another, and its sums run there.
 
-public protocol TransactionRepository: Sendable {
+public protocol TransactionRepository: Actor {
     /// Not deleted, newest first.
-    func transactions() async throws -> [Transaction]
+    func transactions() throws -> [Transaction]
     /// Not deleted, from `start` up to but not including `end`, newest first.
-    func transactions(from start: Int64, to end: Int64) async throws -> [Transaction]
-    func transaction(_ id: UUID) async throws -> Transaction?
+    func transactions(from start: Int64, to end: Int64) throws -> [Transaction]
+    func transaction(_ id: UUID) throws -> Transaction?
     /// A payee's dues and settlements.
-    func history(payee id: UUID) async throws -> [Transaction]
+    func history(payee id: UUID) throws -> [Transaction]
     /// Matches the note, category name or payee name, literally and ignoring case. Blank matches nothing.
-    func search(_ query: String) async throws -> [Transaction]
+    func search(_ query: String) throws -> [Transaction]
     /// Inserts or updates by id.
-    func save(_ transactions: [Transaction]) async throws
-    func deleteTransactions(_ ids: [UUID]) async throws
+    func save(_ transactions: [Transaction]) throws
+    func deleteTransactions(_ ids: [UUID]) throws
 }
 
-public protocol CategoryRepository: Sendable {
+public protocol CategoryRepository: Actor {
     /// Archived ones included.
-    func categories() async throws -> [Category]
-    func save(_ category: Category) async throws
-    func archiveCategory(_ id: UUID) async throws
-    func mergeCategory(_ source: UUID, into target: UUID) async throws
+    func categories() throws -> [Category]
+    func save(_ category: Category) throws
+    func archiveCategory(_ id: UUID) throws
+    func mergeCategory(_ source: UUID, into target: UUID) throws
 }
 
-public protocol PayeeRepository: Sendable {
+public protocol PayeeRepository: Actor {
     /// Not archived, by name.
-    func payees() async throws -> [Payee]
-    func save(_ payee: Payee) async throws
-    func archivePayee(_ id: UUID) async throws
+    func payees() throws -> [Payee]
+    func save(_ payee: Payee) throws
+    func archivePayee(_ id: UUID) throws
 }
 
-public protocol AccountRepository: Sendable {
+public protocol AccountRepository: Actor {
     /// Not archived, in the user's order.
-    func accounts() async throws -> [Account]
-    func save(_ account: Account) async throws
-    func archiveAccount(_ id: UUID) async throws
+    func accounts() throws -> [Account]
+    func save(_ account: Account) throws
+    func archiveAccount(_ id: UUID) throws
 }
 
-public protocol BudgetRepository: Sendable {
+public protocol BudgetRepository: Actor {
     /// The active budgets of the month starting at `startDate`, the overall one first.
-    func budgets(startDate: Int64) async throws -> [Budget]
-    func save(_ budgets: [Budget]) async throws
-    func deactivateBudget(_ id: UUID) async throws
+    func budgets(startDate: Int64) throws -> [Budget]
+    func save(_ budgets: [Budget]) throws
+    func deactivateBudget(_ id: UUID) throws
 }
 
-public protocol ChangeSource: Sendable {
+public protocol ChangeSource: Actor {
     /// Yields at once and again after every write: reload on each.
-    func changes() async -> AsyncStream<Void>
+    func changes() -> AsyncStream<Void>
 }
 
 extension TransactionRepository {
-    public func transactions(in period: MonthPeriod) async throws -> [Transaction] {
-        try await transactions(from: period.startMillis, to: period.endMillis)
+    public func transactions(in period: MonthPeriod) throws -> [Transaction] {
+        try transactions(from: period.startMillis, to: period.endMillis)
     }
 }

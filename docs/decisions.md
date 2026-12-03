@@ -64,3 +64,5 @@ Locked on 2026-12-03 ([#2](https://github.com/saad-mh/zenith_swift/issues/2)).
 - Observation is one `AsyncStream` from `ZenithStore.changes()` that fires on every write: a view model reloads on
   each. No per-query streams.
 - Make the app's store with `ZenithStore.open`, which keeps its work off the main thread.
+- The protocols refine `Actor` and their requirements are synchronous, so a use case runs on the store without
+  suspending: its read, check and write cannot be interleaved with another's.

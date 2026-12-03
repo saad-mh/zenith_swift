@@ -208,16 +208,45 @@ struct LedgerUseCaseTests {
         await #expect(throws: UseCaseError.sharesDoNotFit) { try await store.update(edited) }
         var detached = moved
         detached.transactedAt = 80
-        await #expect(throws: UseCaseError.partOfSplit) { try await store.update(detached) }
+        await #expect(throws: UseCaseError.linkedRow) { try await store.update(detached) }
+
+        for amount in [0, -500, 901, Int64.max] {
+            var due = moved
+            due.amount = amount
+            await #expect(throws: UseCaseError.sharesDoNotFit) { try await store.update(due) }
+        }
+        var nobody = moved
+        nobody.payeeId = nil
+        await #expect(throws: UseCaseError.linkedRow) { try await store.update(nobody) }
+        await #expect(throws: UseCaseError.timesTaken) {
+            try await store.saveSplit(total: 9, shares: [asha.id: 1], transactedAt: 70, now: 60, categoryId: nil)
+        }
 
         try await store.delete(expense.id)
+        #expect(try await store.transactions().isEmpty)
+    }
+
+    @Test func aTransferKeepsBothSidesInStep() async throws {
+        let store = try await seededStore()
+        let cash = Account(name: "Cash")
+        let upi = Account(name: "UPI", sortOrder: 1)
+        try await store.save(cash)
+        try await store.save(upi)
+        try await store.recordTransfer(from: cash.id, to: upi.id, amount: 300, transactedAt: 2, now: 2)
+        let out = try #require(try await store.transactions().first { $0.type == .transferOut })
+
+        var changed = out
+        changed.amount = 200
+        await #expect(throws: UseCaseError.linkedRow) { try await store.update(changed) }
+        try await store.delete(out.id)
+
         #expect(try await store.transactions().isEmpty)
     }
 
     @Test func aSplitThatDoesNotFitWritesNothing() async throws {
         let (store, asha) = try await storeWithAsha()
 
-        for shares in [[:], [asha.id: 0], [asha.id: 901]] as [[UUID: Int64]] {
+        for shares in [[:], [asha.id: 0], [asha.id: 901], [asha.id: .max, UUID(): 1]] as [[UUID: Int64]] {
             await #expect(throws: UseCaseError.sharesDoNotFit) {
                 try await store.saveSplit(total: 900, shares: shares, transactedAt: 1, now: 1, categoryId: nil)
             }
@@ -231,6 +260,16 @@ struct LedgerUseCaseTests {
         await changes.next()
 
         try await store.save(Payee(name: "Asha"))
+
+        await changes.next()
+    }
+
+    @Test func seedingAnEmptyStoreIsAnnounced() async throws {
+        let store = ZenithStore(modelContainer: try ZenithContainer.make(inMemory: true))
+        var changes = await store.changes().makeAsyncIterator()
+        await changes.next()
+
+        try await store.seedIfNeeded()
 
         await changes.next()
     }
