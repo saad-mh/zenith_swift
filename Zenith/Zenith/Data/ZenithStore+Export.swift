@@ -5,16 +5,30 @@ import ZenithCore
 extension ZenithStore {
     /// Every table, archived rows included. A failure leaves whatever was at `url` as it was.
     func exportJSON(to url: URL, now: Int64, pageSize: Int = 500) throws {
+        try writeFile(url) { write in try writeJSON(now: now, pageSize: pageSize, write) }
+    }
+
+    /// The export, encrypted. It is built in memory, so no readable copy touches the disk.
+    func writeBackup(to url: URL, passphrase: String, now: Int64) throws {
+        var export = Data()
+        try writeJSON(now: now, pageSize: 500) { export.append(contentsOf: $0.utf8) }
+        try ZenithBackup.seal(export, passphrase: passphrase).write(to: url, options: .atomic)
+    }
+
+    /// Replaces everything with the backup's contents. The whole file is checked first.
+    func restore(backup: Data, passphrase: String) throws {
+        try restore(exportedJSON: ZenithBackup.open(backup, passphrase: passphrase))
+    }
+
+    private func writeJSON(now: Int64, pageSize: Int, _ write: @escaping (String) throws -> Void) throws {
         let tables = try tables()
-        try writeFile(url) { write in
-            var writer = try ExportWriter(
-                categories: tables.categories, accounts: tables.accounts, payees: tables.payees,
-                budgets: tables.budgets, exportedAt: now, write: write
-            )
-            // In id order, which keeps the order of an imported file.
-            try forEachTransactionPage(sortedBy: [SortDescriptor(\.uuid)], size: pageSize) { try writer.append($0) }
-            try writer.finish()
-        }
+        var writer = try ExportWriter(
+            categories: tables.categories, accounts: tables.accounts, payees: tables.payees,
+            budgets: tables.budgets, exportedAt: now, write: write
+        )
+        // In id order, which keeps the order of an imported file.
+        try forEachTransactionPage(sortedBy: [SortDescriptor(\.uuid)], size: pageSize) { try writer.append($0) }
+        try writer.finish()
     }
 
     /// Transactions that are not deleted and pass `filter`, oldest first.
@@ -34,8 +48,8 @@ extension ZenithStore {
         }
     }
 
-    /// Replaces everything with the file's contents. A file that cannot be read changes nothing. Rows get new ids,
-    /// so the caller must also drop the preferences that name one (`AppPreferences.forgetDefaultRows`).
+    /// Replaces everything with the file's contents. A file that cannot be read changes nothing. Rows get new ids:
+    /// screens restore through `DataManagement`, which also drops the preferences that name one.
     func restore(exportedJSON data: Data) throws {
         try replaceAll(with: Snapshot(exportedJSON: data))
     }

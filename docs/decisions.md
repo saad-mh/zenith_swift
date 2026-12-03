@@ -74,3 +74,12 @@ Locked on 2026-12-03 ([#2](https://github.com/saad-mh/zenith_swift/issues/2)).
 - A transaction without a category is written under the built-in default for its direction.
 - The Android fixture in the package tests was written by hand from `DataTransferImpl`, not produced by the Android
   app. Check a real export before release.
+
+## Backup ([#15](https://github.com/saad-mh/zenith_swift/issues/15))
+
+- Decryption happens in memory and the whole tag is checked before the store is touched, so there is no plaintext
+  scratch file.
+- Restore and import give rows new ids, so the preferences that name a row (default account and categories) are
+  dropped. Screens go through `DataManagement`.
+- The backup test vector was made with Node's crypto using Android's layout and parameters. A file from the Android
+  app, and restoring one of ours there, are still to be checked.
