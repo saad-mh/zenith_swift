@@ -110,6 +110,43 @@ final class ZenithUITests: XCTestCase {
     }
 
     @MainActor
+    func testInsightsWithoutHistory() {
+        let app = launch()
+        app.tabBars.buttons["Insights"].tap()
+        XCTAssertTrue(app.staticTexts["Not enough history yet"].waitForExistence(timeout: 10))
+        keepScreenshot("insights-empty", of: app)
+    }
+
+    @MainActor
+    func testInsightsInEveryPalette() {
+        for (name, arguments) in [
+            ("light", ["-appearance_mode", "light"]), ("dark", ["-appearance_mode", "dark"]),
+            ("mono", ["-appearance_mode", "light", "-palette", "monochrome"]),
+        ] {
+            let app = launch("-sample-data", arguments: arguments)
+            app.tabBars.buttons["Insights"].tap()
+            XCTAssertTrue(app.staticTexts["Cash flow"].waitForExistence(timeout: 10))
+            keepScreenshot("insights-\(name)-1", of: app)
+            for page in 2...5 {
+                app.swipeUp()
+                keepScreenshot("insights-\(name)-\(page)", of: app)
+            }
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testInsightsMonthSteps() {
+        let app = launch("-sample-data")
+        app.tabBars.buttons["Insights"].tap()
+        let next = app.buttons["Next month"]
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        XCTAssertFalse(next.isEnabled)
+        app.buttons["Previous month"].tap()
+        XCTAssertTrue(next.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+    }
+
+    @MainActor
     private func keepScreenshot(_ name: String, of app: XCUIApplication) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name
@@ -162,13 +199,13 @@ final class ZenithUITests: XCTestCase {
 
         app.tabBars.buttons["Insights"].tap()
         for title in ["Budgets", "People", "Categories"] {
-            app.buttons[title].tap()
+            openFromOverview(title, in: app)
             assertTitle(title, in: app)
             back(in: app)
             assertTitle("Insights", in: app)
         }
 
-        app.buttons["Categories"].tap()
+        openFromOverview("Categories", in: app)
         app.buttons["Default category"].tap()
         assertTitle("Default category", in: app)
         back(in: app)

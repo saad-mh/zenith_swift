@@ -10,7 +10,7 @@ struct AppShell: View {
                 TabStack { OverviewScreen() }
             }
             Tab("Insights", systemImage: "chart.pie", value: .insights) {
-                TabStack { InsightsPlaceholder() }
+                TabStack { InsightsScreen() }
             }
             Tab("Settings", systemImage: "gearshape", value: .settings) {
                 TabStack { SettingsPlaceholder() }
