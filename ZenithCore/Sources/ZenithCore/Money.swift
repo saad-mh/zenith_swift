@@ -78,7 +78,7 @@ public enum MoneyFormatter {
             value = steps()
         }
         let number = unit == 0 ? "\(value)" : "\(value / 10)" + (value % 10 == 0 ? "" : ".\(value % 10)")
-        return (paise < 0 ? "−" : "") + number + units[unit].suffix
+        return (paise < 0 && value != 0 ? "−" : "") + number + units[unit].suffix
     }
 
     private static func twoDigits(_ cents: UInt64) -> String {
@@ -86,7 +86,7 @@ public enum MoneyFormatter {
     }
 
     // Indian: the last three digits, then pairs (1,07,070). International: threes (107,070).
-    private static func group(_ whole: String, _ format: NumberFormat) -> String {
+    static func group(_ whole: String, _ format: NumberFormat) -> String {
         guard whole.count > 3 else { return whole }
         let size = format == .indian ? 2 : 3
         var head = Substring(whole.dropLast(3))

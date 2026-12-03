@@ -35,7 +35,7 @@ struct MoneyFormatterTests {
     @Test(arguments: [
         (0, "0"), (9_999, "100"), (100_000, "1k"), (99_950, "1k"), (2_430_000, "24.3k"), (2_434_000, "24.3k"),
         (2_435_000, "24.4k"), (42_000_000, "420k"), (99_999_500, "1M"), (150_000_000, "1.5M"),
-        (1_000_000_000_000, "10B"), (-2_430_000, "−24.3k"), (Int64.min, "−92233720.4B"),
+        (1_000_000_000_000, "10B"), (-2_430_000, "−24.3k"), (-49, "0"), (-50, "−1"), (Int64.min, "−92233720.4B"),
     ] as [(Int64, String)])
     func compactUsesShortSuffixesAndRoundsHalfUp(paise: Int64, text: String) {
         #expect(MoneyFormatter.compact(paise) == text)

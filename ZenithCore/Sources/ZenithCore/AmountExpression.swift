@@ -81,8 +81,7 @@ public enum AmountExpression {
 
     private static func displayTerm(_ term: String, _ grouping: NumberFormat) -> String {
         let parts = term.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)
-        let rupees = Int64(parts[0]) ?? 0
-        let grouped = MoneyFormatter.format(rupees * 100, grouping: grouping).whole
+        let grouped = MoneyFormatter.group(parts[0].isEmpty ? "0" : String(parts[0]), grouping)
         return parts.count == 2 ? "\(grouped).\(parts[1])" : grouped
     }
 }

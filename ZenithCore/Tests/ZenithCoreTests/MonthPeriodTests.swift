@@ -69,6 +69,18 @@ struct MonthPeriodTests {
         #expect(february.endMillis == february.next(calendar: kolkata).startMillis)
     }
 
+    @Test func steppingKeepsTheCalendarDayWhenTheTimeZoneChanges() {
+        let utc = Self.calendar("UTC")
+        let previous = period(2026, 2, 10, startDay: 1).previous(calendar: utc)
+        #expect(previous.startDate == date(2026, 1, 1, utc))
+        #expect(previous.endDate == date(2026, 2, 1, utc))
+    }
+
+    @Test(arguments: [Int64(0), 100_000_000_000, 400_000_000_000, -300_000_000_000, 1_796_000_000_000])
+    func millisSurviveARoundTripThroughDate(base: Int64) {
+        #expect((base..<base + 5_000).allSatisfy { Date(millis: $0).millis == $0 })
+    }
+
     @Test func daylightSavingChangesTheHoursButNotTheDays() {
         let newYork = Self.calendar("America/New_York")
         let march = MonthPeriod.containing(date(2026, 3, 20, newYork), calendar: newYork)

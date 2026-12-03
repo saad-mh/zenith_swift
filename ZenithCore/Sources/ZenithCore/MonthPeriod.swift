@@ -9,6 +9,8 @@ public struct MonthPeriod: Hashable, Sendable {
     public let endDate: Date
     /// Calendar days in the period, whatever daylight saving does to its length in hours.
     public let days: Int
+    /// The start as a calendar day, so stepping months does not depend on re-reading `startDate` in a time zone.
+    private let year, month, day: Int
 
     public var startMillis: Int64 { startDate.millis }
     public var endMillis: Int64 { endDate.millis }
@@ -29,8 +31,7 @@ public struct MonthPeriod: Hashable, Sendable {
     public func next(calendar: Calendar) -> MonthPeriod { shifted(by: 1, calendar) }
 
     private func shifted(by months: Int, _ calendar: Calendar) -> MonthPeriod {
-        let parts = calendar.dateComponents([.year, .month, .day], from: startDate)
-        return Self.starting(year: parts.year!, month: parts.month! + months, day: parts.day!, calendar)
+        Self.starting(year: year, month: month + months, day: day, calendar)
     }
 
     private static func starting(year: Int, month: Int, day: Int, _ calendar: Calendar) -> MonthPeriod {
@@ -41,13 +42,21 @@ public struct MonthPeriod: Hashable, Sendable {
             return calendar.startOfDay(for: noon)
         }
         let (start, end) = (startOfDay(month), startOfDay(month + 1))
-        return MonthPeriod(startDate: start, endDate: end, days: calendar.dateComponents([.day], from: start, to: end).day!)
+        // Read back, so a month of 0 or 13 is stored as the real one.
+        let first = calendar.dateComponents([.year, .month], from: start)
+        return MonthPeriod(
+            startDate: start, endDate: end, days: calendar.dateComponents([.day], from: start, to: end).day!,
+            year: first.year!, month: first.month!, day: day
+        )
     }
 }
 
 extension Date {
     /// Milliseconds since 1970, the unit every stored time uses.
-    public var millis: Int64 { Int64((timeIntervalSince1970 * 1000).rounded(.down)) }
+    public var millis: Int64 {
+        // `Date` counts from 2001 in a Double, so a whole millisecond can read a hair short; flooring would lose it.
+        Int64((timeIntervalSince1970 * 1000 + 0.001).rounded(.down))
+    }
 
     public init(millis: Int64) {
         self.init(timeIntervalSince1970: Double(millis) / 1000)
